@@ -36,6 +36,13 @@ export default function App() {
       .then(({ data }) => {
         if (!mounted) return;
         const next = data.session ?? null;
+        if (
+          next &&
+          (window.location.hash.includes("access_token") ||
+            new URLSearchParams(window.location.search).has("code"))
+        ) {
+          openOverviewHash();
+        }
         hadSessionRef.current = Boolean(next);
         setSession(next);
         setSessionReady(true);
@@ -123,7 +130,7 @@ export default function App() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/#overview`,
+        redirectTo: window.location.origin,
         queryParams: { prompt: "select_account" },
       },
     });
