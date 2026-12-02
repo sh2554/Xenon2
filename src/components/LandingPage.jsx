@@ -1,54 +1,133 @@
+import { useState } from "react";
 import Backdrop from "./Backdrop";
 
-const FEATURES = [
+const SECTIONS = [
   {
     id: "python",
-    tag: "01 · Workspace",
     title: "Python",
     description:
-      "Write, run and organise Python in your browser with zero setup — synced to your account and ready to export.",
-    meta: "Python 3.12 · Account sync · .py & .zip export",
-    icon: (
-      <>
-        <path d="m8 9-3 3 3 3" />
-        <path d="m16 9 3 3-3 3" />
-        <path d="m13 7-2 10" />
-      </>
-    ),
+      "Write and run Python in a clean browser workspace with account sync and instant .py or .zip export.",
+    headerLeft: "grade_check.py",
+    badge: "Saved to account",
+    badgeOk: true,
+    footerNote: "Python 3.12 runs directly in your browser",
   },
   {
     id: "theory",
-    tag: "02 · OCR J277",
     title: "Theory",
     description:
-      "Revise Paper 1 and Paper 2 unit by unit with concise notes, active-recall flashcards and topic checks.",
-    meta: "11 topics · Flashcards · Instant checks",
-    icon: (
-      <>
-        <path d="M2 5h6a4 4 0 0 1 4 4v11a3 3 0 0 0-3-3H2z" />
-        <path d="M22 5h-6a4 4 0 0 0-4 4v11a3 3 0 0 1 3-3h7z" />
-      </>
-    ),
+      "Work through Paper 1 and Paper 2 unit by unit with concise notes, active-recall flashcards and topic checks.",
+    headerLeft: "1.1b · Fetch–Decode–Execute",
+    badge: "OCR J277",
+    footerNote: "11 units mapped to the specification",
   },
   {
     id: "papers",
-    tag: "03 · Exam Prep",
     title: "Past papers",
     description:
-      "Practise real exam-style questions, check every mark scheme point and get 8-marker help from Ask Xenon.",
-    meta: "2022–2025 papers · Mark schemes · Ask Xenon",
-    icon: (
-      <>
-        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-        <path d="M14 3v5h5" />
-        <path d="M9 13h6" />
-        <path d="M9 17h4" />
-      </>
-    ),
+      "Practise real OCR exam questions, check every mark scheme point and get 8-marker help from Ask Xenon.",
+    headerLeft: "June 2025 · Paper 1 · Q3*",
+    badge: "8 marks",
+    footerNote: "Full mark schemes + Ask Xenon study coach",
   },
 ];
 
+function ShowcasePreview({ activeId, onSignUp }) {
+  const current = SECTIONS.find((item) => item.id === activeId) || SECTIONS[0];
+
+  return (
+    <div className="showcase__stage" aria-live="polite">
+      <div className="showcase__bar">
+        <span className="showcase__file">{current.headerLeft}</span>
+        <span className={`showcase__pill${current.badgeOk ? " showcase__pill--ok" : ""}`}>
+          {current.badge}
+        </span>
+      </div>
+
+      <div className="showcase__body" key={current.id}>
+        {current.id === "python" && (
+          <>
+            <pre className="showcase__code">
+              <code>
+                <span className="kw">def</span> <span className="fn">grade_for</span>(score):
+                {"\n"}    <span className="kw">if</span> score &gt;= 80:
+                {"\n"}        <span className="kw">return</span> <span className="str">&quot;Grade 9&quot;</span>
+                {"\n"}    <span className="kw">return</span> <span className="str">&quot;Keep revising&quot;</span>
+                {"\n\n"}
+                <span className="fn">print</span>(<span className="fn">grade_for</span>(88))
+              </code>
+            </pre>
+            <div className="showcase__console">
+              <span>&gt; Output</span>
+              <strong>Grade 9</strong>
+            </div>
+          </>
+        )}
+
+        {current.id === "theory" && (
+          <ul className="showcase__notes">
+            <li>
+              <span className="showcase__dot" aria-hidden="true" />
+              <span>
+                <strong>Fetch:</strong> PC address copies to MAR; instruction loads into MDR; PC increments.
+              </span>
+            </li>
+            <li>
+              <span className="showcase__dot" aria-hidden="true" />
+              <span>
+                <strong>Decode:</strong> The Control Unit interprets the instruction in the MDR.
+              </span>
+            </li>
+            <li>
+              <span className="showcase__dot" aria-hidden="true" />
+              <span>
+                <strong>Execute:</strong> The ALU or CU carries out the instruction and updates the ACC.
+              </span>
+            </li>
+          </ul>
+        )}
+
+        {current.id === "papers" && (
+          <>
+            <p className="showcase__question">
+              Discuss the ethical and environmental impacts of stopping software updates for older devices, including benefits and drawbacks.
+            </p>
+            <ul className="showcase__notes">
+              <li>
+                <span className="showcase__dot" aria-hidden="true" />
+                <span>
+                  <strong>PEEL + Scenario:</strong> Link e-waste and customer fairness directly to the device maker.
+                </span>
+              </li>
+              <li>
+                <span className="showcase__dot" aria-hidden="true" />
+                <span>
+                  <strong>Conclusion:</strong> Weigh company savings against user harm for Level 3 (6–8 marks).
+                </span>
+              </li>
+            </ul>
+          </>
+        )}
+
+        <div className="showcase__stage-foot">
+          <span>{current.footerNote}</span>
+          <button type="button" className="showcase__cta" onClick={onSignUp}>
+            Try it free →
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function LandingPage({ onSignIn, onSignUp, onOpenLegal }) {
+  const [activeId, setActiveId] = useState("python");
+
+  const jumpTo = (id) => {
+    setActiveId(id);
+    document.getElementById("showcase")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+
   return (
     <div className="public">
       <Backdrop />
@@ -62,9 +141,15 @@ export default function LandingPage({ onSignIn, onSignUp, onOpenLegal }) {
           </a>
 
           <nav className="public-nav" aria-label="Product">
-            <a href="#python">Python</a>
-            <a href="#theory">Theory</a>
-            <a href="#papers">Past papers</a>
+            <button type="button" onClick={() => jumpTo("python")}>
+              Python
+            </button>
+            <button type="button" onClick={() => jumpTo("theory")}>
+              Theory
+            </button>
+            <button type="button" onClick={() => jumpTo("papers")}>
+              Past papers
+            </button>
           </nav>
 
           <div className="public-actions">
@@ -107,58 +192,30 @@ export default function LandingPage({ onSignIn, onSignUp, onOpenLegal }) {
             </p>
           </section>
 
-          <section className="features" aria-label="What you get">
-            {FEATURES.map((feature, index) => (
-              <button
-                type="button"
-                className="feature reveal"
-                id={feature.id}
-                key={feature.id}
-                style={{ "--d": `${0.36 + index * 0.07}s` }}
-                onClick={onSignUp}
-              >
-                <div>
-                  <div className="feature__head">
-                    <span className="feature__icon" aria-hidden="true">
-                      <svg
-                        width="19"
-                        height="19"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        {feature.icon}
-                      </svg>
-                    </span>
-                    <span className="feature__tag">{feature.tag}</span>
-                  </div>
-                  <h2 className="feature__title">{feature.title}</h2>
-                  <p>{feature.description}</p>
-                </div>
-
-                <div className="feature__foot">
-                  <span>{feature.meta}</span>
-                  <svg
-                    className="feature__arrow"
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
+          <section className="showcase reveal" id="showcase" aria-label="Inside Xenon Code" style={{ "--d": "0.38s" }}>
+            <div className="showcase__list" role="tablist" aria-label="Workspace areas">
+              {SECTIONS.map((item) => {
+                const active = item.id === activeId;
+                return (
+                  <button
+                    key={item.id}
+                    id={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`showcase__item${active ? " is-active" : ""}`}
+                    onClick={() => setActiveId(item.id)}
                   >
-                    <path d="M5 12h14" />
-                    <path d="m13 6 6 6-6 6" />
-                  </svg>
-                </div>
-              </button>
-            ))}
+                    <div className="showcase__title-row">
+                      <h2 className="showcase__title">{item.title}</h2>
+                    </div>
+                    <p className="showcase__desc">{item.description}</p>
+                  </button>
+                );
+              })}
+            </div>
+
+            <ShowcasePreview activeId={activeId} onSignUp={onSignUp} />
           </section>
 
           <section className="closing reveal" style={{ "--d": "0.55s" }}>
