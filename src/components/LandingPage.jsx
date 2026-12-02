@@ -6,45 +6,33 @@ const SECTIONS = [
     id: "python",
     title: "Python",
     description:
-      "Write and run Python in a clean browser workspace with account sync and instant .py or .zip export.",
-    headerLeft: "grade_check.py",
-    badge: "Saved to account",
-    badgeOk: true,
-    footerNote: "Python 3.12 runs directly in your browser",
+      "Write and run Python in your browser. Saved to your account and ready to export anytime.",
+    label: "grade_check.py",
   },
   {
     id: "theory",
     title: "Theory",
     description:
-      "Work through Paper 1 and Paper 2 unit by unit with concise notes, active-recall flashcards and topic checks.",
-    headerLeft: "1.1b · Fetch–Decode–Execute",
-    badge: "OCR J277",
-    footerNote: "11 units mapped to the specification",
+      "Work through Computer Science theory unit by unit with notes, flashcards and quick checks.",
+    label: "1.1b Fetch–Decode–Execute",
   },
   {
     id: "papers",
     title: "Past papers",
     description:
-      "Practise real OCR exam questions, check every mark scheme point and get 8-marker help from Ask Xenon.",
-    headerLeft: "June 2025 · Paper 1 · Q3*",
-    badge: "8 marks",
-    footerNote: "Full mark schemes + Ask Xenon study coach",
+      "Practise real OCR exam questions, check mark schemes and get 8-marker help from Ask Xenon.",
+    label: "June 2025 · Paper 1 · Q3* (8 marks)",
   },
 ];
 
-function ShowcasePreview({ activeId, onSignUp }) {
+function ShowcasePreview({ activeId }) {
   const current = SECTIONS.find((item) => item.id === activeId) || SECTIONS[0];
 
   return (
     <div className="showcase__stage" aria-live="polite">
-      <div className="showcase__bar">
-        <span className="showcase__file">{current.headerLeft}</span>
-        <span className={`showcase__pill${current.badgeOk ? " showcase__pill--ok" : ""}`}>
-          {current.badge}
-        </span>
-      </div>
-
       <div className="showcase__body" key={current.id}>
+        <span className="showcase__label">{current.label}</span>
+
         {current.id === "python" && (
           <>
             <pre className="showcase__code">
@@ -57,32 +45,20 @@ function ShowcasePreview({ activeId, onSignUp }) {
                 <span className="fn">print</span>(<span className="fn">grade_for</span>(88))
               </code>
             </pre>
-            <div className="showcase__console">
-              <span>&gt; Output</span>
-              <strong>Grade 9</strong>
-            </div>
+            <p className="showcase__result">→ Grade 9</p>
           </>
         )}
 
         {current.id === "theory" && (
           <ul className="showcase__notes">
             <li>
-              <span className="showcase__dot" aria-hidden="true" />
-              <span>
-                <strong>Fetch:</strong> PC address copies to MAR; instruction loads into MDR; PC increments.
-              </span>
+              <strong>Fetch:</strong> PC address copies to MAR; instruction loads into MDR; PC increments.
             </li>
             <li>
-              <span className="showcase__dot" aria-hidden="true" />
-              <span>
-                <strong>Decode:</strong> The Control Unit interprets the instruction in the MDR.
-              </span>
+              <strong>Decode:</strong> The Control Unit interprets the instruction in the MDR.
             </li>
             <li>
-              <span className="showcase__dot" aria-hidden="true" />
-              <span>
-                <strong>Execute:</strong> The ALU or CU carries out the instruction and updates the ACC.
-              </span>
+              <strong>Execute:</strong> The ALU or CU carries out the instruction and updates the ACC.
             </li>
           </ul>
         )}
@@ -90,31 +66,18 @@ function ShowcasePreview({ activeId, onSignUp }) {
         {current.id === "papers" && (
           <>
             <p className="showcase__question">
-              Discuss the ethical and environmental impacts of stopping software updates for older devices, including benefits and drawbacks.
+              Discuss the ethical and environmental impacts of stopping software updates for older devices.
             </p>
             <ul className="showcase__notes">
               <li>
-                <span className="showcase__dot" aria-hidden="true" />
-                <span>
-                  <strong>PEEL + Scenario:</strong> Link e-waste and customer fairness directly to the device maker.
-                </span>
+                <strong>PEEL + Scenario:</strong> Link e-waste and customer fairness directly to the device maker.
               </li>
               <li>
-                <span className="showcase__dot" aria-hidden="true" />
-                <span>
-                  <strong>Conclusion:</strong> Weigh company savings against user harm for Level 3 (6–8 marks).
-                </span>
+                <strong>Conclusion:</strong> Weigh company savings against user harm for Level 3 (6–8 marks).
               </li>
             </ul>
           </>
         )}
-
-        <div className="showcase__stage-foot">
-          <span>{current.footerNote}</span>
-          <button type="button" className="showcase__cta" onClick={onSignUp}>
-            Try it free →
-          </button>
-        </div>
       </div>
     </div>
   );
@@ -206,16 +169,14 @@ export default function LandingPage({ onSignIn, onSignUp, onOpenLegal }) {
                     className={`showcase__item${active ? " is-active" : ""}`}
                     onClick={() => setActiveId(item.id)}
                   >
-                    <div className="showcase__title-row">
-                      <h2 className="showcase__title">{item.title}</h2>
-                    </div>
+                    <h2 className="showcase__title">{item.title}</h2>
                     <p className="showcase__desc">{item.description}</p>
                   </button>
                 );
               })}
             </div>
 
-            <ShowcasePreview activeId={activeId} onSignUp={onSignUp} />
+            <ShowcasePreview activeId={activeId} />
           </section>
 
           <section className="closing reveal" style={{ "--d": "0.55s" }}>

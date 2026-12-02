@@ -8,18 +8,8 @@ import LegalPage from "./components/LegalPage";
 
 const INTRO_MIN_MS = 1300;
 
-const GUEST_USER = {
-  id: "guest-preview",
-  email: "guest@xenoncode.xyz",
-  user_metadata: { first_name: "Guest", full_name: "Guest", username: "guest" },
-  app_metadata: { provider: "guest" },
-  created_at: new Date().toISOString(),
-  last_sign_in_at: new Date().toISOString(),
-};
-
 export default function App() {
   const [session, setSession] = useState(null);
-  const [guest, setGuest] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const [minDelayDone, setMinDelayDone] = useState(false);
   const [bootComplete, setBootComplete] = useState(false);
@@ -109,18 +99,6 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }, [legalFrom]);
 
-  const enterGuest = useCallback(() => {
-    setOauthError("");
-    openOverviewHash();
-    setGuest(true);
-  }, [openOverviewHash]);
-
-  const exitGuest = useCallback(() => {
-    setGuest(false);
-    setView("landing");
-    window.history.replaceState(null, "", window.location.pathname);
-  }, []);
-
   const signIn = useCallback(async ({ email, password }) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
@@ -186,10 +164,6 @@ export default function App() {
   }
 
   if (!session) {
-    if (guest) {
-      return <AppShell user={GUEST_USER} onSignOut={exitGuest} />;
-    }
-
     if (view === "terms" || view === "privacy") {
       return (
         <LegalPage
@@ -211,7 +185,6 @@ export default function App() {
           onResendVerification={resendVerificationEmail}
           onResetPassword={resetPassword}
           onBack={backToLanding}
-          onGuest={enterGuest}
           onOpenLegal={openLegal}
           initialError={oauthError}
         />
