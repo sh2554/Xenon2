@@ -7,6 +7,72 @@ import { countAllFiles, fetchAccountFileCount, readLocalTree } from "../lib/pyth
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["", "Mon", "", "Wed", "", "Fri", ""];
 
+function OverviewIcon({ name }) {
+  let shape;
+  switch (name) {
+    case "streak":
+      shape = (
+        <path d="M12 22c4.2 0 7-2.8 7-6.7 0-3-1.7-5.4-4.1-7.4.1 2-1 3.2-1.9 3.8C12.7 7.7 10.5 4.7 7 2c.2 3.1-.6 5-2 6.8C3.6 10.6 3 12.8 3 15.1c0 4 3.2 6.9 9 6.9Z" />
+      );
+      break;
+    case "activity":
+      shape = (
+        <>
+          <rect x="3" y="5" width="18" height="16" rx="2" />
+          <path d="M16 3v4M8 3v4M3 10h18M8 15l2 2 5-5" />
+        </>
+      );
+      break;
+    case "theory":
+      shape = (
+        <>
+          <path d="M12 7v14" />
+          <path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13" />
+          <path d="M3 18a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2" />
+        </>
+      );
+      break;
+    case "files":
+      shape = (
+        <>
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+          <path d="M14 2v6h6M8 13h8M8 17h8" />
+        </>
+      );
+      break;
+    case "code":
+      shape = <path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16" />;
+      break;
+    case "paper":
+      shape = (
+        <>
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+          <path d="M14 2v6h6M8 13h8M8 17h5" />
+        </>
+      );
+      break;
+    default:
+      shape = <circle cx="12" cy="12" r="8" />;
+  }
+
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {shape}
+    </svg>
+  );
+}
+
 function readSavedFiles(userId) {
   return countAllFiles(readLocalTree(userId || "guest"));
 }
@@ -197,20 +263,39 @@ export default function Overview({ user, onNavigate }) {
     meta.first_name || meta.full_name || meta.username || user?.email || "there";
   const firstName = fullName.split(/\s+/)[0];
 
+  const stats = [
+    { icon: "streak", value: streak, label: "Day streak" },
+    { icon: "activity", value: activeDays, label: "Active days" },
+    {
+      icon: "theory",
+      value: (
+        <>
+          {theoryDone}
+          <em>/{ALL_SUBTOPIC_IDS.length}</em>
+        </>
+      ),
+      label: "Theory subtopics",
+    },
+    { icon: "files", value: savedFiles, label: "Saved files" },
+  ];
+
   const links = [
     {
       id: "python",
       title: "Python",
+      icon: "code",
       meta: `${savedFiles} saved file${savedFiles === 1 ? "" : "s"} in your workspace`,
     },
     {
       id: "theory",
       title: "Theory",
+      icon: "theory",
       meta: `${theoryDone} of ${ALL_SUBTOPIC_IDS.length} subtopics complete`,
     },
     {
       id: "pastpapers",
       title: "Past papers",
+      icon: "paper",
       meta: `${QUESTION_TOTAL} questions across ${TOTAL_TOPICS} topics`,
     },
   ];
@@ -223,100 +308,68 @@ export default function Overview({ user, onNavigate }) {
             Welcome back, <span className="overview__name">{firstName}</span>
           </h1>
           <p className="section-lead">
-            Your coding, theory and exam practice in one place. Pick up where you left
-            off, or check how the year is going below.
+            Pick up where you left off.
           </p>
-        </div>
-
-        <div className="overview__actions">
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => onNavigate("python")}
-          >
-            Continue coding
-          </button>
-          <button
-            type="button"
-            className="btn-outline"
-            onClick={() => onNavigate("theory")}
-          >
-            View theory hub
-          </button>
         </div>
       </header>
 
       <div className="overview__stats">
-        <div className="overview__stat">
-          <strong>{streak}</strong>
-          <span>Day streak</span>
-        </div>
-        <div className="overview__stat">
-          <strong>{activeDays}</strong>
-          <span>Active days</span>
-        </div>
-        <div className="overview__stat">
-          <strong>
-            {theoryDone}
-            <em>/{ALL_SUBTOPIC_IDS.length}</em>
-          </strong>
-          <span>Theory subtopics</span>
-        </div>
-        <div className="overview__stat">
-          <strong>{savedFiles}</strong>
-          <span>Saved files</span>
-        </div>
+        {stats.map((stat) => (
+          <div className="overview__stat" key={stat.label}>
+            <span className="overview__stat-icon">
+              <OverviewIcon name={stat.icon} />
+            </span>
+            <strong>{stat.value}</strong>
+            <span className="overview__stat-label">{stat.label}</span>
+          </div>
+        ))}
       </div>
 
-      <section className="overview__panel">
+      <section className="overview__panel" aria-labelledby="overview-activity-title">
         <div className="overview__panel-head">
           <div>
-            <h2>Study activity</h2>
+            <h2 id="overview-activity-title">Activity</h2>
             <p>
               {activeDays === 0
-                ? "Nothing recorded yet — run some code or complete a topic to start filling in your year."
-                : `${activeDays} active day${activeDays === 1 ? "" : "s"} in the last year.`}
+                ? "Run code or complete a topic to start tracking your activity."
+                : `${activeDays} active day${activeDays === 1 ? "" : "s"} in the past year.`}
             </p>
           </div>
         </div>
         <ActivityHeatmap weeks={weeks} />
       </section>
 
-      <section className="overview__panel">
-        <div className="overview__panel-head">
-          <div>
-            <h2>Jump back in</h2>
-            <p>Continue with the part of Xenon Code you were using.</p>
-          </div>
-        </div>
-
-        <div className="overview__links">
-          {links.map((link) => (
-            <button
-              key={link.id}
-              type="button"
-              className="overview__link"
-              onClick={() => onNavigate(link.id)}
-            >
+      <nav className="overview__links" aria-label="Continue in your workspace">
+        {links.map((link) => (
+          <button
+            key={link.id}
+            type="button"
+            className="overview__link"
+            onClick={() => onNavigate(link.id)}
+          >
+            <span className="overview__link-icon">
+              <OverviewIcon name={link.icon} />
+            </span>
+            <span className="overview__link-copy">
               <span className="overview__link-title">{link.title}</span>
               <span className="overview__link-meta">{link.meta}</span>
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m9 6 6 6-6 6" />
-              </svg>
-            </button>
-          ))}
-        </div>
-      </section>
+            </span>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m9 6 6 6-6 6" />
+            </svg>
+          </button>
+        ))}
+      </nav>
     </section>
   );
 }

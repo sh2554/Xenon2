@@ -18,7 +18,7 @@ export const codeKey = (storageId, fileId) => `xenon.python.${storageId}.${fileI
 const historyKey = (storageId, fileId) => `xenon.python.history.${storageId}.${fileId}`;
 
 export function isAccountUser(user) {
-  return Boolean(user?.id && user.id !== "guest-preview");
+  return Boolean(user?.id && user?.app_metadata?.provider !== "guest");
 }
 
 export function makeId(prefix) {

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { recordActivity } from "../lib/activity";
 import { downloadPythonFile, downloadZipArchive } from "../lib/exportProjects";
+import { CallChip } from "./reactbits/CallChip";
+import { pushToast } from "./reactbits/SwipeToast";
 import {
   buildExportEntries,
   collectFiles,
@@ -190,13 +192,56 @@ function PythonMark() {
   );
 }
 
-function SandboxRow({ project, index, onOpen, onExport, onToggleArchive, onDelete }) {
+function SandboxRow({ project, index, onOpen, onExport, onToggleArchive, onDelete, onMoveToFolder }) {
   const isFile = project.type === "python";
   const hasExportableFiles = isFile || countAllFiles(project.children || []) > 0;
+  const [dropOver, setDropOver] = useState(false);
+
+  function handleDragStart(event) {
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData(
+      "application/x-xenon-item",
+      JSON.stringify({ id: project.id, name: project.name, type: project.type }),
+    );
+  }
+
+  function handleDragOver(event) {
+    if (isFile || !event.dataTransfer.types.includes("application/x-xenon-item")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    setDropOver(true);
+  }
+
+  function handleDragLeave() {
+    setDropOver(false);
+  }
+
+  function handleDrop(event) {
+    if (isFile) return;
+    event.preventDefault();
+    setDropOver(false);
+    const raw = event.dataTransfer.getData("application/x-xenon-item");
+    if (!raw) return;
+    try {
+      const payload = JSON.parse(raw);
+      if (payload?.id && payload.id !== project.id) {
+        onMoveToFolder?.(payload.id, project.id);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
   return (
     <div
-      className={`sandbox__row sandbox__row--${isFile ? "file" : "folder"}`}
+      className={`sandbox__row sandbox__row--${isFile ? "file" : "folder"}${dropOver ? " is-drop-target" : ""}`}
       style={{ "--i": index + 1 }}
+      draggable
+      onDragStart={handleDragStart}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      title={isFile ? "Drag onto a folder or into the shredder below" : "Open folder or drop files here"}
     >
       <button
         type="button"
@@ -277,6 +322,7 @@ function ProjectsView({
   onExportAll,
   onToggleArchive,
   onDeleteItem,
+  onMoveToFolder,
 }) {
   const [creator, setCreator] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -327,19 +373,31 @@ function ProjectsView({
           ? "Saved locally (sync pending)"
           : "Local mode (guest)";
 
-  const syncClass =
-    syncState === "synced"
-      ? "sandbox__sync is-synced"
+  const syncStatusChip =
+    syncState === "syncing"
+      ? "running"
       : syncState === "error"
-        ? "sandbox__sync is-error"
-        : "sandbox__sync";
+        ? "error"
+        : "done";
 
   return (
     <section className="sandbox reveal">
       <header className="sandbox__head">
         <div className="sandbox__title-row">
           <h1 className="sandbox__title">Sandbox</h1>
-          <span className={syncClass}>{syncLabel}</span>
+          <CallChip
+            icon="terminal"
+            name="workspace"
+            argument={syncLabel}
+            status={syncStatusChip}
+            expectedMs={900}
+            size={32}
+            surfaceColor="#0c1a29"
+            color="#e8f1fb"
+            doneColor="#22c55e"
+            errorColor="#ff6b81"
+            showTimer={syncState === "syncing"}
+          />
         </div>
         <div className="sandbox__actions">
           {totalFiles > 0 && (
@@ -441,6 +499,7 @@ function ProjectsView({
                 onExport={() => onExportItem(project)}
                 onToggleArchive={() => onToggleArchive(project)}
                 onDelete={() => setConfirmDelete(project)}
+                onMoveToFolder={onMoveToFolder}
               />
             ))}
           </div>
@@ -590,6 +649,7 @@ function IdeView({
   file,
   storageId,
   accountSyncEnabled,
+  codeSize = "md",
   onSaveRemote,
   onBack,
   backLabel = "Sandbox",
@@ -916,7 +976,10 @@ function IdeView({
           <button
             type="button"
             className="pyide__bar-btn"
-            onClick={() => flushSave(latestCodeRef.current, true)}
+            onClick={() => {
+              flushSave(latestCodeRef.current, true);
+              pushToast({ title: `Saved ${file.name}`, status: "done" });
+            }}
             disabled={saveStatus === "saving"}
             title="Save to account (Ctrl+S)"
           >
@@ -926,7 +989,10 @@ function IdeView({
           <button
             type="button"
             className="pyide__bar-btn"
-            onClick={() => downloadPythonFile(file.name, code)}
+            onClick={() => {
+              downloadPythonFile(file.name, code);
+              pushToast({ title: `Exported ${file.name}`, status: "done" });
+            }}
             title={`Download ${file.name}`}
           >
             <Icon name="download" size={14} />
@@ -936,7 +1002,13 @@ function IdeView({
       </div>
 
       <div className="pyide__body">
-        <div className="pyide__editor">
+        <div
+          className="pyide__editor"
+          style={{
+            "--code-size":
+              codeSize === "sm" ? "0.82rem" : codeSize === "lg" ? "1.02rem" : "0.9rem",
+          }}
+        >
           <div className="pyide__file-head">
             <PythonMark />
             <span className="pyide__file-name">{file.name}</span>
@@ -1063,16 +1135,18 @@ function IdeView({
       </div>
 
       <div className="pyide__status">
-        <span
-          className={`pyide__saved${
-            saveStatus === "saving" ? " is-saving" : saveStatus === "error" ? " is-error" : ""
-          }`}
-        >
-          <span className="pyide__saved-check">
-            <Icon name="check" size={9} />
-          </span>
-          {savedLabel}
-        </span>
+        <CallChip
+          icon="file"
+          name={file.name}
+          argument={savedLabel}
+          status={saveStatus === "saving" ? "running" : saveStatus === "error" ? "error" : "done"}
+          expectedMs={700}
+          size={30}
+          surfaceColor="#0c1a29"
+          color="#e8f1fb"
+          doneColor="#22c55e"
+          errorColor="#ff6b81"
+        />
         <button
           type="button"
           className="pyide__history"
@@ -1230,7 +1304,7 @@ function IdeView({
   );
 }
 
-export default function PythonWorkspace({ user }) {
+export default function PythonWorkspace({ user, codeSize = "md" }) {
   const storageId = user?.id || "guest";
   const accountSyncEnabled = isAccountUser(user);
   const [tab, setTab] = useState("projects");
@@ -1430,22 +1504,86 @@ export default function PythonWorkspace({ user }) {
         setSyncState("error");
       }
     }
+
+    pushToast({
+      title: `Shredded ${removed.name}`,
+      subtitle: "Removed from your workspace.",
+      status: "done",
+    });
+  };
+
+  const findFolderIdPath = (nodes, targetId, ids = [], names = []) => {
+    for (const node of nodes) {
+      if (node.type !== "folder") continue;
+      const nextIds = [...ids, node.id];
+      const nextNames = [...names, node.name];
+      if (node.id === targetId) return { ids: nextIds, names: nextNames };
+      const nested = findFolderIdPath(node.children || [], targetId, nextIds, nextNames);
+      if (nested) return nested;
+    }
+    return null;
+  };
+
+  const handleMoveToFolder = async (sourceId, targetFolderId) => {
+    if (!sourceId || !targetFolderId || sourceId === targetFolderId) return;
+    const dest = findFolderIdPath(treeRef.current, targetFolderId);
+    if (!dest || dest.ids.includes(sourceId)) return;
+
+    const { tree: withoutSource, removed } = removeNodeById(treeRef.current, sourceId);
+    if (!removed) return;
+
+    const movedNode = { ...removed, modifiedAt: Date.now() };
+    const nextTree = insertInto(withoutSource, dest.ids, movedNode);
+    setTree(nextTree);
+
+    if (accountSyncEnabled) {
+      try {
+        if (movedNode.type === "python") {
+          const code = readLocalCode(storageId, movedNode.id);
+          const title = encodeRemoteTitle(dest.names, movedNode.name, movedNode.archived);
+          const saved = await saveFileToAccount(user, {
+            remoteId: movedNode.remoteId,
+            title,
+            code,
+          });
+          if (saved?.id && saved.id !== movedNode.remoteId) {
+            setTree((prev) =>
+              updateNodeById(prev, movedNode.id, (item) => ({ ...item, remoteId: saved.id })),
+            );
+          }
+        } else {
+          await saveFoldersToAccount(user, collectFolderPaths(nextTree));
+        }
+        setSyncState("synced");
+      } catch {
+        setSyncState("error");
+      }
+    }
+
+    pushToast({
+      title: `Moved ${movedNode.name}`,
+      subtitle: `Organised into ${dest.names[dest.names.length - 1]}/`,
+      status: "done",
+    });
   };
 
   const handleExportItem = (target) => {
     if (target.type === "python") {
       downloadPythonFile(target.name, readLocalCode(storageId, target.id));
+      pushToast({ title: `Exported ${target.name}`, status: "done" });
       return;
     }
     const entries = buildExportEntries(target.children || [], storageId, [target.name]);
     if (!entries.length) return;
     downloadZipArchive(`${target.name}.zip`, entries);
+    pushToast({ title: `Exported ${target.name}.zip`, status: "done" });
   };
 
   const handleExportAll = () => {
     const entries = buildExportEntries(treeRef.current, storageId);
     if (!entries.length) return;
     downloadZipArchive("xenon-python-projects.zip", entries);
+    pushToast({ title: "Exported xenon-python-projects.zip", status: "done" });
   };
 
   if (openFile) {
@@ -1454,6 +1592,7 @@ export default function PythonWorkspace({ user }) {
         file={openFile}
         storageId={storageId}
         accountSyncEnabled={accountSyncEnabled}
+        codeSize={codeSize}
         onSaveRemote={syncFileToAccount}
         backLabel={folderName}
         onBack={() => setOpenFileId(null)}
@@ -1482,6 +1621,7 @@ export default function PythonWorkspace({ user }) {
       onExportAll={handleExportAll}
       onToggleArchive={handleToggleArchive}
       onDeleteItem={handleDeleteItem}
+      onMoveToFolder={handleMoveToFolder}
     />
   );
 }

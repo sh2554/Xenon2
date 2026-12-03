@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { SUGGESTIONS, answer } from "../lib/askXenon";
+import { ThoughtLine } from "./reactbits/ThoughtLine";
 
 const uid = () =>
   globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
@@ -66,8 +67,10 @@ export default function AskXenon({ messages, setMessages, user }) {
     setTyping(true);
 
     const reply = answer(text);
+    const started = performance.now();
     window.setTimeout(() => {
-      setMessages((prev) => [...prev, { id: uid(), role: "assistant", ...reply }]);
+      const elapsed = Number(((performance.now() - started) / 1000).toFixed(1));
+      setMessages((prev) => [...prev, { id: uid(), role: "assistant", elapsed, ...reply }]);
       setTyping(false);
     }, 700);
   };
@@ -96,6 +99,23 @@ export default function AskXenon({ messages, setMessages, user }) {
                 {message.role === "assistant" ? <img src="/xenon-mark.svg" alt="" /> : initials}
               </span>
               <div className="chat__bubble">
+                {message.role === "assistant" && message.elapsed != null && (
+                  <ThoughtLine
+                    working={false}
+                    doneLabel={message.topic ? `Checked ${message.topic} in` : "Checked OCR J277 in"}
+                    elapsed={message.elapsed}
+                    steps={[
+                      message.topic ? `Matched ${message.topic}` : "Matched OCR J277 topic",
+                      "Prepared concise explanation",
+                      message.tip ? "Added exam mark-scheme tip" : "Verified Python syntax",
+                    ]}
+                    collapseOnSettle
+                    color="#94b8db"
+                    glyphColor="#38bdf8"
+                    fontSize={13}
+                    showTimer
+                  />
+                )}
                 {message.topic && <span className="chat__topic">{message.topic}</span>}
                 <p className="chat__text">{renderFormattedText(message.text)}</p>
                 {message.code && (
@@ -127,10 +147,26 @@ export default function AskXenon({ messages, setMessages, user }) {
               <span className="chat__avatar">
                 <img src="/xenon-mark.svg" alt="" />
               </span>
-              <div className="chat__bubble chat__typing" aria-label="Xenon is typing">
-                <span />
-                <span />
-                <span />
+              <div className="chat__bubble" aria-label="Xenon is typing">
+                <ThoughtLine
+                  working
+                  label="Searching OCR J277 knowledge…"
+                  steps={[
+                    "Scanning OCR J277 syllabus",
+                    "Checking Python & exam mark scheme",
+                    "Drafting explanation",
+                  ]}
+                  shimmer
+                  color="#38bdf8"
+                  glyphColor="#7dd3fc"
+                  fontSize={13.5}
+                  showTimer
+                />
+                <div className="chat__typing">
+                  <span />
+                  <span />
+                  <span />
+                </div>
               </div>
             </div>
           )}

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "../lib/supabase";
 import Sidebar, { NAV_ITEMS } from "./Sidebar";
 import Backdrop from "./Backdrop";
 import AskXenon from "./AskXenon";
@@ -6,24 +7,44 @@ import TheoryHub from "./TheoryHub";
 import PastPapersHub from "./PastPapersHub";
 import PythonWorkspace from "./PythonWorkspace";
 import Overview from "./Overview";
+import SettingsMenu from "./SettingsMenu";
+import WalkthroughModal from "./WalkthroughModal";
+import { SwipeToastViewport } from "./reactbits/SwipeToast";
 import { LegalContent } from "./LegalPage";
 import { createGreeting } from "../lib/askXenon";
 
+const walkthroughKey = (userId) => `xenon.walkthrough.${userId || "guest"}`;
+
+function shouldShowWalkthrough(user) {
+  if (!user) return false;
+  if (user.app_metadata?.provider === "guest") return true;
+  if (user.user_metadata?.walkthrough_done === true) return false;
+  try {
+    return window.localStorage.getItem(walkthroughKey(user.id)) !== "1";
+  } catch {
+    return false;
+  }
+}
+
+function readPref(key, fallback) {
+  try {
+    const val = window.localStorage.getItem(key);
+    return val ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writePref(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 const SECTIONS = NAV_ITEMS;
 const VALID_SECTIONS = new Set(SECTIONS.map((section) => section.id));
-
-const formatDate = (value) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-};
-
-const providerLabel = (provider) => {
-  if (!provider || provider === "email") return "Email & password";
-  if (provider === "google") return "Google";
-  return provider.charAt(0).toUpperCase() + provider.slice(1);
-};
 
 function SectionPage({ title, lead, children }) {
   return (
@@ -35,52 +56,6 @@ function SectionPage({ title, lead, children }) {
   );
 }
 
-function AccountInfo({ user, onSignOut, onOpenLegal }) {
-  const meta = user.user_metadata || {};
-  const rows = [
-    ["Full name", meta.full_name || "—"],
-    ["Username", meta.username ? `@${meta.username}` : "—"],
-    ["Email", user.email || "—"],
-    ["Email verified", user.email_confirmed_at ? "Yes" : "No"],
-    ["Sign-in method", providerLabel(user.app_metadata?.provider)],
-    ["Member since", formatDate(user.created_at)],
-    ["Last sign in", formatDate(user.last_sign_in_at)],
-  ];
-
-  return (
-    <div className="surface">
-      <dl className="info-list">
-        {rows.map(([label, value]) => (
-          <div className="info-row" key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-        <div className="info-row">
-          <dt>Account ID</dt>
-          <dd className="mono">{user.id}</dd>
-        </div>
-      </dl>
-
-      <div className="settings-actions">
-        <button type="button" className="btn-outline" onClick={onSignOut}>
-          {user.app_metadata?.provider === "guest" ? "Exit test mode" : "Sign out"}
-        </button>
-      </div>
-
-      <div className="settings-legal">
-        <span>Legal</span>
-        <button type="button" onClick={() => onOpenLegal("terms")}>
-          Terms of Service
-        </button>
-        <button type="button" onClick={() => onOpenLegal("privacy")}>
-          Privacy Policy
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export default function AppShell({ user, onSignOut }) {
   const [section, setSection] = useState(() => {
     const hash = window.location.hash.replace("#", "");
@@ -88,12 +63,35 @@ export default function AppShell({ user, onSignOut }) {
   });
   const [collapsed, setCollapsed] = useState(() => window.innerWidth < 1100);
   const [legal, setLegal] = useState(null);
+  const [backdropEnabled, setBackdropEnabled] = useState(
+    () => readPref("xenon.pref.backdrop", "on") !== "off",
+  );
+  const [codeSize, setCodeSize] = useState(() => readPref("xenon.pref.codeSize", "md"));
 
   const meta = user.user_metadata || {};
   const displayName =
     meta.full_name || meta.first_name || meta.username || user.email || "Account";
 
   const [messages, setMessages] = useState(() => [createGreeting(displayName)]);
+  const [showWalkthrough, setShowWalkthrough] = useState(() => shouldShowWalkthrough(user));
+
+  useEffect(() => {
+    setShowWalkthrough(shouldShowWalkthrough(user));
+    // Re-evaluate walkthrough visibility only when switching accounts
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  const finishWalkthrough = useCallback(() => {
+    setShowWalkthrough(false);
+    try {
+      window.localStorage.setItem(walkthroughKey(user?.id), "1");
+    } catch {
+      /* storage unavailable */
+    }
+    if (user?.id && user?.app_metadata?.provider !== "guest") {
+      supabase.auth.updateUser({ data: { walkthrough_done: true } }).catch(() => {});
+    }
+  }, [user?.id, user?.app_metadata?.provider]);
 
   useEffect(() => {
     const onHash = () => {
@@ -121,9 +119,22 @@ export default function AppShell({ user, onSignOut }) {
     go("ask");
   };
 
+  const toggleBackdrop = () => {
+    setBackdropEnabled((prev) => {
+      const next = !prev;
+      writePref("xenon.pref.backdrop", next ? "on" : "off");
+      return next;
+    });
+  };
+
+  const updateCodeSize = (size) => {
+    setCodeSize(size);
+    writePref("xenon.pref.codeSize", size);
+  };
+
   return (
     <div className={`app app-shell${collapsed ? " is-collapsed" : ""}`}>
-      <Backdrop />
+      {backdropEnabled && <Backdrop />}
       <Sidebar
         section={section}
         collapsed={collapsed}
@@ -151,7 +162,9 @@ export default function AppShell({ user, onSignOut }) {
                 <AskXenon key="ask" messages={messages} setMessages={setMessages} user={user} />
               )}
 
-              {section === "python" && <PythonWorkspace key="python" user={user} />}
+              {section === "python" && (
+                <PythonWorkspace key="python" user={user} codeSize={codeSize} />
+              )}
 
               {section === "theory" && <TheoryHub key="theory" />}
 
@@ -160,13 +173,18 @@ export default function AppShell({ user, onSignOut }) {
               {section === "settings" && (
                 <SectionPage
                   key="settings"
-                  title="Account information"
-                  lead="The details attached to your Xenon Code account."
+                  title="Settings"
+                  lead="Manage your account, workspace preferences and saved data."
                 >
-                  <AccountInfo
+                  <SettingsMenu
                     user={user}
                     onSignOut={onSignOut}
                     onOpenLegal={openLegal}
+                    onReplayWalkthrough={() => setShowWalkthrough(true)}
+                    backdropEnabled={backdropEnabled}
+                    onToggleBackdrop={toggleBackdrop}
+                    codeSize={codeSize}
+                    onChangeCodeSize={updateCodeSize}
                   />
                 </SectionPage>
               )}
@@ -174,6 +192,9 @@ export default function AppShell({ user, onSignOut }) {
           )}
         </main>
       </div>
+
+      {showWalkthrough && <WalkthroughModal onFinish={finishWalkthrough} />}
+      <SwipeToastViewport />
     </div>
   );
 }

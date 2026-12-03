@@ -115,7 +115,6 @@ export default function AuthGate({
   }, [initialError]);
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
     const timer = window.setInterval(() => {
       setSlide((value) => (value + 1) % SLIDES.length);
     }, 6500);

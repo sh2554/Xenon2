@@ -528,7 +528,7 @@ const GradientASCII = ({
       return rgb;
     };
 
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const view = { width: 1, height: 1, ratio: 1 };
     const ramp = new Float32Array(MAX_COLORS * 3);
     const clickData = new Float32Array(MAX_CLICKS * 4);
@@ -758,19 +758,20 @@ const GradientASCII = ({
       const s = settingsRef.current;
       const dt = last ? clamp((now - last) / 1000, 0.001, 0.05) : 1 / 60;
       last = now;
-      if (!reduce) {
+      const animate = !reduce && (s.speed > 0 || s.flicker > 0 || s.grain > 0);
+      if (!reduce && s.speed > 0) {
         time += dt * s.speed * 0.5;
-        glyphTime += dt * Math.max(s.speed, 0.15);
+        glyphTime += dt * s.speed;
       }
       if (introClock < 1) introClock = Math.min(1, introClock + dt / INTRO_SECONDS);
-      grainClock += dt;
-      if (!reduce && grainClock > 1 / 24) {
+      if (animate) grainClock += dt;
+      if (animate && grainClock > 1 / 24) {
         grainClock = 0;
         frameSeed = (frameSeed + 1) % 97;
       }
       updateInput(dt);
       draw();
-      const busy = !reduce || introClock < 1 || clicks.length > 0 || trail.length > 0;
+      const busy = animate || introClock < 1 || clicks.length > 0 || trail.length > 0;
       if (busy) raf = requestAnimationFrame(frame);
       else last = 0;
     };

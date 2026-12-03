@@ -5,6 +5,8 @@ import {
   QUESTION_TOTAL,
   THEORY_CONTENT,
 } from "../data/theoryContent";
+import { TiltedCard } from "./reactbits/TiltedCard";
+import { GlideSelect } from "./reactbits/GlideSelect";
 
 const MODE_ACCENTS = {
   flashcards: "#38bdf8",
@@ -185,25 +187,36 @@ function buildQuestions(topicId) {
 }
 
 function TopicSelect({ value, onChange, allLabel = "All topics" }) {
+  const options = useMemo(
+    () => [
+      { value: "all", label: allLabel },
+      ...THEORY_COMPONENTS.flatMap((component) =>
+        component.topics.map((topic) => ({
+          value: topic.id,
+          label: `${component.paper} · ${topic.number.padStart(2, "0")} ${topic.title}`,
+        })),
+      ),
+    ],
+    [allLabel],
+  );
+
   return (
-    <label className="theory-select">
+    <div className="theory-select">
       <span className="theory-select__label">Topic</span>
-      <span className="theory-select__field">
-        <select value={value} onChange={(event) => onChange(event.target.value)}>
-          <option value="all">{allLabel}</option>
-          {THEORY_COMPONENTS.map((component) => (
-            <optgroup key={component.id} label={`${component.paper} · ${component.title}`}>
-              {component.topics.map((topic) => (
-                <option key={topic.id} value={topic.id}>
-                  {topic.number.padStart(2, "0")} · {topic.title}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        <Icon name="chevron-down" size={16} />
-      </span>
-    </label>
+      <GlideSelect
+        className="glide-select--full"
+        size="lg"
+        surfaceColor="#0c1a29"
+        highlightColor="#16324f"
+        accentColor="#38bdf8"
+        textColor="#e8f1fb"
+        menuWidth={320}
+        value={value}
+        options={options}
+        onChange={onChange}
+        ariaLabel="Filter theory topic"
+      />
+    </div>
   );
 }
 
@@ -228,29 +241,55 @@ function ModeHeader({ onBack, kicker, title, lead, children }) {
 
 function HubCard({ mode, index, onOpen }) {
   return (
-    <button
-      type="button"
-      className="mode-card"
-      style={{ "--mode-accent": MODE_ACCENTS[mode.id], "--i": index }}
+    <TiltedCard
+      containerWidth="100%"
+      containerHeight="300px"
+      imageWidth="100%"
+      imageHeight="300px"
+      radius={22}
+      rotateAmplitude={14}
+      scaleOnHover={1.04}
+      glare={0.62}
+      glareColor="#38bdf8"
+      captionText={`Open ${mode.title}`}
+      flipOnClick={false}
+      introDelay={index * 90}
       onClick={() => onOpen(mode.id)}
     >
-      <span className="mode-card__glow" aria-hidden="true" />
-      <span className="mode-card__top">
-        <span className="mode-card__icon">
-          <Icon name={mode.icon} size={24} />
+      <div
+        className="mode-card"
+        style={{ "--mode-accent": MODE_ACCENTS[mode.id], "--i": index }}
+      >
+        <span className="mode-card__glow" aria-hidden="true" />
+        <span
+          className="mode-card__top"
+          style={{
+            transform: "translate3d(calc(var(--tc-px, 0) * 10px), calc(var(--tc-py, 0) * 10px), 0)",
+          }}
+        >
+          <span className="mode-card__icon">
+            <Icon name={mode.icon} size={24} />
+          </span>
+          <span className="mode-card__kicker">{mode.kicker}</span>
         </span>
-        <span className="mode-card__kicker">{mode.kicker}</span>
-      </span>
-      <span className="mode-card__title">{mode.title}</span>
-      <span className="mode-card__desc">{mode.description}</span>
-      <span className="mode-card__foot">
-        <span className="mode-card__meta">{mode.meta}</span>
-        <span className="mode-card__cta">
-          Open
-          <Icon name="chevron-right" size={16} />
+        <span
+          className="mode-card__title"
+          style={{
+            transform: "translate3d(calc(var(--tc-px, 0) * 14px), calc(var(--tc-py, 0) * 14px), 0)",
+          }}
+        >
+          {mode.title}
         </span>
-      </span>
-    </button>
+        <span className="mode-card__desc">{mode.description}</span>
+        <span className="mode-card__foot">
+          <span className="mode-card__meta">{mode.meta}</span>
+          <span className="mode-card__cta">
+            Open
+            <Icon name="chevron-right" size={16} />
+          </span>
+        </span>
+      </div>
+    </TiltedCard>
   );
 }
 

@@ -93,10 +93,6 @@ function useCountUp(target, duration = 900) {
   const [value, setValue] = useState(0);
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setValue(target);
-      return undefined;
-    }
     let frame = 0;
     const start = performance.now();
     const tick = (now) => {
