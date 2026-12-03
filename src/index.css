@@ -8431,12 +8431,6 @@ a {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .proof-ribbon__badge::before {
-    display: none;
-  }
-}
-
 .sandbox__shredder-head h2 {
   margin: 0;
   font-size: 0.98rem;

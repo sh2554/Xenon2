@@ -102,7 +102,7 @@ const ScrollExpand = ({
     const stage = stageRef.current;
     if (!root || !track || !stage) return;
 
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduceMotion = false;
 
     let raf = 0;
     let current = 0;
