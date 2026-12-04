@@ -194,7 +194,7 @@ export default function LandingPage({ onSignIn, onSignUp, onOpenLegal }) {
             <span className="public-footer__credit">Made by Shahzain Jehangiri</span>
           </div>
           <div className="public-footer__links">
-            <a href="https://updates.xenoncode.xyz">Updates</a>
+            <a href="/updates">Updates</a>
             <button type="button" onClick={() => onOpenLegal?.("terms")}>
               Terms of Service
             </button>
