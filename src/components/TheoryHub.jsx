@@ -18,7 +18,6 @@ const MODES = [
   {
     id: "flashcards",
     title: "Flashcards",
-    kicker: "Active recall",
     description:
       "Flip through quick questions and answers. Shuffle the deck, move at your own pace and lock in the key facts.",
     meta: `${FLASHCARD_TOTAL} cards`,
@@ -27,7 +26,6 @@ const MODES = [
   {
     id: "notes",
     title: "Notes",
-    kicker: "Read & review",
     description:
       "Clear, exam-focused notes for every topic, with the specification checklist and direct links to the full CSNewbs lessons.",
     meta: `${TOTAL_TOPICS} topics`,
@@ -36,7 +34,6 @@ const MODES = [
   {
     id: "questions",
     title: "Questions",
-    kicker: "Test yourself",
     description:
       "Work through multiple-choice exam-style questions. Get instant feedback, explanations and a score at the end.",
     meta: `${QUESTION_TOTAL} questions`,
@@ -220,7 +217,7 @@ function TopicSelect({ value, onChange, allLabel = "All topics" }) {
   );
 }
 
-function ModeHeader({ onBack, kicker, title, lead, children }) {
+function ModeHeader({ onBack, title, lead, children }) {
   return (
     <header className="theory-mode__head">
       <button type="button" className="theory-back" onClick={onBack}>
@@ -229,7 +226,6 @@ function ModeHeader({ onBack, kicker, title, lead, children }) {
       </button>
 
       <div className="theory-mode__heading">
-        <span className="section-kicker">{kicker}</span>
         <h1>{title}</h1>
         <p>{lead}</p>
       </div>
@@ -270,7 +266,6 @@ function HubCard({ mode, index, onOpen }) {
           <span className="mode-card__icon">
             <Icon name={mode.icon} size={24} />
           </span>
-          <span className="mode-card__kicker">{mode.kicker}</span>
         </span>
         <span
           className="mode-card__title"
@@ -350,7 +345,6 @@ function FlashcardsMode({ onBack }) {
     >
       <ModeHeader
         onBack={onBack}
-        kicker="Active recall"
         title="Flashcards"
         lead="Tap a card to reveal the answer, then move through the deck. Shuffle whenever you want a fresh order."
       >
@@ -446,7 +440,6 @@ function NotesMode({ onBack }) {
     >
       <ModeHeader
         onBack={onBack}
-        kicker="Read & review"
         title="Notes"
         lead="Concise notes for every topic, grouped under the exact OCR specification. Jump straight to the full lesson when you want more detail."
       />
@@ -587,7 +580,6 @@ function QuestionsMode({ onBack }) {
     >
       <ModeHeader
         onBack={onBack}
-        kicker="Test yourself"
         title="Questions"
         lead="Answer exam-style multiple-choice questions. You will get instant feedback with an explanation for every option."
       >
@@ -748,13 +740,15 @@ export default function TheoryHub() {
   return (
     <section className="theory theory-hub">
       <header className="theory__hero theory-hub__hero">
-        <div className="theory__aurora" aria-hidden="true" />
         <div className="theory__hero-inner">
-          <h1 className="section-title theory__title">Theory, three ways</h1>
-          <p className="section-lead theory__lead">
-            The whole Computer Science course, built for the way you revise. Flip
-            flashcards, read the notes, then prove it with exam-style questions.
-          </p>
+          <div className="theory-hub__copy">
+            <span className="section-kicker">OCR GCSE Computer Science · J277</span>
+            <h1 className="section-title theory__title">Theory, three ways</h1>
+            <p className="section-lead theory__lead">
+              Explore the topics, review key facts with flashcards, or practise
+              with exam-style questions.
+            </p>
+          </div>
 
           <div className="theory-hub__stats">
             <div className="theory-stat" style={{ "--i": 0 }}>

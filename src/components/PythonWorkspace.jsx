@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { recordActivity } from "../lib/activity";
 import { downloadPythonFile, downloadZipArchive } from "../lib/exportProjects";
+import { getPythonSuggestions } from "../lib/pythonIntelliSense";
 import { CallChip } from "./reactbits/CallChip";
 import { pushToast } from "./reactbits/SwipeToast";
+import { getCaretXY } from "./reactbits/Typewriter";
 import {
   buildExportEntries,
   collectFiles,
@@ -133,8 +136,25 @@ function formatSnapshotTime(timestamp) {
   });
 }
 
+function isPythonFileName(name) {
+  return /\.py$/i.test(String(name || ""));
+}
+
+function fileExtensionLabel(name) {
+  const m = /\.([A-Za-z0-9]+)$/.exec(String(name || ""));
+  return m ? m[1].toLowerCase() : "py";
+}
+
 function itemSummary(project) {
-  if (project.type === "python") return project.note || "Python file";
+  if (project.type === "python") {
+    if (project.note) return project.note;
+    const ext = fileExtensionLabel(project.name);
+    if (ext === "txt") return "Text file";
+    if (ext === "csv") return "CSV file";
+    if (ext === "json") return "JSON file";
+    if (ext !== "py") return `${ext.toUpperCase()} file`;
+    return "Python file";
+  }
   const count = (project.children || []).filter((child) => !child.archived).length;
   if (count === 0) return "Empty folder";
   return `${count} ${count === 1 ? "project" : "projects"}`;
@@ -318,6 +338,7 @@ function ProjectsView({
   onEnterFolder,
   onNewFolder,
   onNewProject,
+  onUploadFiles,
   onExportItem,
   onExportAll,
   onToggleArchive,
@@ -327,6 +348,19 @@ function ProjectsView({
   const [creator, setCreator] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const folderName = trail.length ? trail[trail.length - 1].name : "";
+  const isDialogOpen = Boolean(creator || confirmDelete);
+
+  useEffect(() => {
+    if (!isDialogOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setCreator(null);
+        setConfirmDelete(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isDialogOpen]);
 
   const visibleItems = useMemo(() => {
     const base = tab === "archive" ? archivedItems : items.filter((item) => !item.archived);
@@ -354,7 +388,8 @@ function ProjectsView({
       setCreator((prev) => ({ ...prev, error: "Names can't contain slashes." }));
       return;
     }
-    const name = creator.kind === "project" && !/\.py$/i.test(raw) ? `${raw}.py` : raw;
+    const name =
+      creator.kind === "project" && !/\.[A-Za-z0-9]{1,8}$/.test(raw) ? `${raw}.py` : raw;
     if (items.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
       setCreator((prev) => ({ ...prev, error: "That name is already used here." }));
       return;
@@ -411,6 +446,25 @@ function ProjectsView({
               Export all
             </button>
           )}
+          <label
+            className="sandbox__btn sandbox__btn--ghost"
+            style={{ cursor: "pointer" }}
+            title="Import .py, .txt, .csv or .json files from your computer"
+          >
+            <Icon name="download" size={16} />
+            Import file
+            <input
+              type="file"
+              multiple
+              accept=".py,.txt,.csv,.json,.md"
+              style={{ display: "none" }}
+              onChange={(event) => {
+                const picked = Array.from(event.target.files || []);
+                if (picked.length) onUploadFiles?.(picked);
+                event.target.value = "";
+              }}
+            />
+          </label>
           <button
             type="button"
             className="sandbox__btn sandbox__btn--ghost"
@@ -425,7 +479,7 @@ function ProjectsView({
             onClick={() => openCreator("project")}
           >
             <Icon name="plus" size={16} />
-            New project
+            New file
           </button>
         </div>
       </header>
@@ -540,117 +594,234 @@ function ProjectsView({
         </div>
       )}
 
-      {creator && (
-        <div
-          className="sandbox__dialog-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setCreator(null);
-          }}
-        >
-          <form
-            className="sandbox__dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label={creator.kind === "folder" ? "New folder" : "New project"}
-            onSubmit={submitCreator}
+      {creator &&
+        createPortal(
+          <div
+            className="sandbox__dialog-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setCreator(null);
+            }}
           >
-            <div className="sandbox__dialog-head">
-              <span className="sandbox__dialog-icon">
-                <Icon name={creator.kind === "folder" ? "folderPlus" : "file"} size={16} />
-              </span>
-              <div>
-                <h2>{creator.kind === "folder" ? "New folder" : "New project"}</h2>
-                <p>
-                  {creator.kind === "folder"
-                    ? "Create a folder to group your projects together."
-                    : "Create a Python file. It opens straight in the editor."}
-                </p>
+            <form
+              className="sandbox__dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="sandbox-creator-title"
+              onSubmit={submitCreator}
+            >
+              <div className="sandbox__dialog-head">
+                <span className="sandbox__dialog-icon">
+                  <Icon name={creator.kind === "folder" ? "folderPlus" : "file"} size={16} />
+                </span>
+                <div>
+                  <h2 id="sandbox-creator-title">
+                    {creator.kind === "folder" ? "New folder" : "New file"}
+                  </h2>
+                  <p>
+                    {creator.kind === "folder"
+                      ? "Create a folder to group your projects together."
+                      : "Create a .py script or data file like quotes.txt."}
+                  </p>
+                </div>
+              </div>
+
+              <label className="sandbox__dialog-field">
+                <span>Name</span>
+                <input
+                  className="sandbox__dialog-input"
+                  value={creator.value}
+                  autoFocus
+                  placeholder={creator.kind === "folder" ? "e.g. revision" : "e.g. main.py or quotes.txt"}
+                  onChange={(event) =>
+                    setCreator((prev) => ({ ...prev, value: event.target.value, error: "" }))
+                  }
+                />
+              </label>
+              {creator.error && <span className="sandbox__dialog-error">{creator.error}</span>}
+
+              <div className="sandbox__dialog-actions">
+                <button
+                  type="button"
+                  className="sandbox__dialog-cancel"
+                  onClick={() => setCreator(null)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="sandbox__dialog-submit">
+                  {creator.kind === "folder" ? "Create folder" : "Create project"}
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body,
+        )}
+
+      {confirmDelete &&
+        createPortal(
+          <div
+            className="sandbox__dialog-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setConfirmDelete(null);
+            }}
+          >
+            <div
+              className="sandbox__dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="sandbox-delete-title"
+            >
+              <div className="sandbox__dialog-head">
+                <span className="sandbox__dialog-icon">
+                  <Icon name="trash" size={16} />
+                </span>
+                <div>
+                  <h2 id="sandbox-delete-title">Delete {confirmDelete.name}?</h2>
+                  <p>
+                    {confirmDelete.type === "folder"
+                      ? "This removes the folder and any Python files inside it from your account."
+                      : "This removes the Python file permanently from your account."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="sandbox__dialog-actions">
+                <button
+                  type="button"
+                  className="sandbox__dialog-cancel"
+                  onClick={() => setConfirmDelete(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="sandbox__dialog-submit sandbox__dialog-submit--danger"
+                  onClick={() => {
+                    onDeleteItem(confirmDelete);
+                    setConfirmDelete(null);
+                  }}
+                >
+                  Delete
+                </button>
               </div>
             </div>
-
-            <label className="sandbox__dialog-field">
-              <span>Name</span>
-              <input
-                className="sandbox__dialog-input"
-                value={creator.value}
-                autoFocus
-                placeholder={creator.kind === "folder" ? "e.g. revision" : "e.g. quiz"}
-                onChange={(event) =>
-                  setCreator((prev) => ({ ...prev, value: event.target.value, error: "" }))
-                }
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") setCreator(null);
-                }}
-              />
-            </label>
-            {creator.error && <span className="sandbox__dialog-error">{creator.error}</span>}
-
-            <div className="sandbox__dialog-actions">
-              <button type="button" className="sandbox__dialog-cancel" onClick={() => setCreator(null)}>
-                Cancel
-              </button>
-              <button type="submit" className="sandbox__dialog-submit">
-                {creator.kind === "folder" ? "Create folder" : "Create project"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {confirmDelete && (
-        <div
-          className="sandbox__dialog-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setConfirmDelete(null);
-          }}
-        >
-          <div className="sandbox__dialog" role="dialog" aria-modal="true" aria-label="Delete item">
-            <div className="sandbox__dialog-head">
-              <span className="sandbox__dialog-icon">
-                <Icon name="trash" size={16} />
-              </span>
-              <div>
-                <h2>Delete {confirmDelete.name}?</h2>
-                <p>
-                  {confirmDelete.type === "folder"
-                    ? "This removes the folder and any Python files inside it from your account."
-                    : "This removes the Python file permanently from your account."}
-                </p>
-              </div>
-            </div>
-
-            <div className="sandbox__dialog-actions">
-              <button
-                type="button"
-                className="sandbox__dialog-cancel"
-                onClick={() => setConfirmDelete(null)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="sandbox__dialog-submit sandbox__dialog-submit--danger"
-                onClick={() => {
-                  onDeleteItem(confirmDelete);
-                  setConfirmDelete(null);
-                }}
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </section>
   );
 }
 
+const PAIRS = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'" };
+
+function bindingsKey(storageId, pyFileId) {
+  return `xenon.bindings.${storageId}.${pyFileId}`;
+}
+
+function readBoundIds(storageId, pyFileId) {
+  try {
+    const raw = window.localStorage.getItem(bindingsKey(storageId, pyFileId));
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function addBoundId(storageId, pyFileId, targetId) {
+  if (!pyFileId || !targetId || pyFileId === targetId) return;
+  try {
+    const existing = readBoundIds(storageId, pyFileId);
+    if (!existing.includes(targetId)) {
+      window.localStorage.setItem(bindingsKey(storageId, pyFileId), JSON.stringify([...existing, targetId]));
+    }
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+function extractReferencedFileNames(pySource) {
+  const names = [];
+  const seen = new Set();
+  const rx = /\bopen\s*\(\s*(?:"([^"\n]+)"|'([^'\n]+)')/g;
+  let match;
+  while ((match = rx.exec(String(pySource || ""))) !== null) {
+    const raw = (match[1] ?? match[2] ?? "").trim();
+    const clean = raw.split("/").pop();
+    if (clean && !seen.has(clean.toLowerCase())) {
+      seen.add(clean.toLowerCase());
+      names.push(clean);
+    }
+  }
+  return names;
+}
+
+function extractInputPrompts(source) {
+  const prompts = [];
+  const rx = /\binput\s*\(\s*(?:"([^"]*)"|'([^']*)')?/g;
+  let m;
+  while ((m = rx.exec(String(source || ""))) !== null) {
+    prompts.push(m[1] ?? m[2] ?? "");
+  }
+  return prompts;
+}
+
+function renderSegment(segment, startCol, animatedSet, lineKey, usePythonHighlight) {
+  const isAnimatedRange = [];
+  for (let i = 0; i < segment.length; i += 1) {
+    isAnimatedRange.push(animatedSet.has(startCol + i));
+  }
+
+  const out = [];
+  let idx = 0;
+
+  while (idx < segment.length) {
+    const absCol = startCol + idx;
+
+    if (isAnimatedRange[idx]) {
+      const ch = segment[idx];
+      const trailEntry = animatedSet.get(absCol);
+      out.push(
+        <span
+          key={`${lineKey}-typed-${absCol}-${trailEntry?.id || 0}`}
+          className="pyide__typed-char"
+        >
+          {ch}
+        </span>,
+      );
+      idx += 1;
+      continue;
+    }
+
+    let end = idx;
+    while (
+      end < segment.length &&
+      !isAnimatedRange[end]
+    ) {
+      end += 1;
+    }
+    const chunk = segment.slice(idx, end);
+    if (usePythonHighlight) {
+      out.push(<span key={`${lineKey}-hl-${absCol}`}>{highlightLine(chunk, `${lineKey}-${absCol}`)}</span>);
+    } else {
+      out.push(<span key={`${lineKey}-tx-${absCol}`}>{chunk}</span>);
+    }
+    idx = end;
+  }
+
+  return out.length ? out : "\u00a0";
+}
+
 function IdeView({
   file,
+  allFiles = [],
   storageId,
   accountSyncEnabled,
   codeSize = "md",
   onSaveRemote,
+  onSwitchFile,
+  onCreateFile,
+  onUploadFiles,
+  onFsSync,
   onBack,
   backLabel = "Sandbox",
 }) {
@@ -664,8 +835,20 @@ function IdeView({
   const [snapshots, setSnapshots] = useState(() => readSnapshots(storageId, file.id));
   const [pendingInput, setPendingInput] = useState(null);
   const [stdinValue, setStdinValue] = useState("");
+  const [cursorPos, setCursorPos] = useState(0);
+  const [selectionCollapsed, setSelectionCollapsed] = useState(true);
+  const [editorFocused, setEditorFocused] = useState(false);
+  const [scrollPos, setScrollPos] = useState({ top: 0, left: 0 });
+  const [activeSuggestIdx, setActiveSuggestIdx] = useState(0);
+  const [suggestDismissed, setSuggestDismissed] = useState(false);
+  const [explorerOpen, setExplorerOpen] = useState(true);
+  const [newFileOpen, setNewFileOpen] = useState(false);
+  const [newFileName, setNewFileName] = useState("");
+  const [bindingVersion, setBindingVersion] = useState(0);
+  const [typedTrail, setTypedTrail] = useState([]);
 
   const textareaRef = useRef(null);
+  const typedSeqRef = useRef(1);
   const highlightRef = useRef(null);
   const gutterRef = useRef(null);
   const consoleRef = useRef(null);
@@ -677,7 +860,18 @@ function IdeView({
   const saveTimer = useRef(0);
   const latestCodeRef = useRef(code);
   latestCodeRef.current = code;
+  const activeFileIdRef = useRef(file.id);
+  const lastPythonIdRef = useRef(
+    isPythonFileName(file.name)
+      ? file.id
+      : allFiles.find((e) => isPythonFileName(e.node.name))?.node.id || file.id,
+  );
 
+  if (isPythonFileName(file.name)) {
+    lastPythonIdRef.current = file.id;
+  }
+
+  const isPython = isPythonFileName(file.name);
   const lines = code.split("\n");
   const busy = status === "loading" || status === "running";
   const hasOutput = entries.length > 0;
@@ -687,12 +881,62 @@ function IdeView({
     window.crossOriginIsolated === true &&
     typeof SharedArrayBuffer !== "undefined";
 
+  const activeScriptEntry = useMemo(() => {
+    if (isPython) return { node: file, code };
+    const pyEntry =
+      allFiles.find((e) => e.node.id === lastPythonIdRef.current) ||
+      allFiles.find((e) => isPythonFileName(e.node.name));
+    if (pyEntry) {
+      return { node: pyEntry.node, code: readLocalCode(storageId, pyEntry.node.id) };
+    }
+    return { node: file, code };
+  }, [isPython, file, code, allFiles, storageId]);
+
+  const { relevantFiles, missingRefs } = useMemo(() => {
+    const activePy = activeScriptEntry.node;
+    const refNames = extractReferencedFileNames(activeScriptEntry.code);
+    const refNameSet = new Set(refNames.map((n) => n.toLowerCase()));
+    const boundIds = new Set(readBoundIds(storageId, activePy.id));
+
+    const dataNodes = allFiles
+      .filter((e) => !e.node.archived && !isPythonFileName(e.node.name))
+      .map((e) => e.node);
+
+    const boundData = dataNodes.filter(
+      (n) => boundIds.has(n.id) || refNameSet.has(n.name.toLowerCase()),
+    );
+
+    const existingNames = new Set(boundData.map((n) => n.name.toLowerCase()));
+    const missing = refNames.filter(
+      (name) => !existingNames.has(name.toLowerCase()) && !isPythonFileName(name),
+    );
+
+    const list = [activePy, ...boundData];
+    if (!isPython && !list.some((n) => n.id === file.id)) {
+      list.push(file);
+    }
+    return { relevantFiles: list, missingRefs: missing };
+  }, [activeScriptEntry, allFiles, storageId, isPython, file, bindingVersion]);
+
+  const suggestions = useMemo(() => {
+    if (!isPython || !selectionCollapsed) {
+      return { lineIndex: -1, col: 0, replaceStart: cursorPos, ghost: "", items: [] };
+    }
+    return getPythonSuggestions(code, cursorPos, relevantFiles);
+  }, [isPython, selectionCollapsed, code, cursorPos, relevantFiles]);
+
+  const showSuggestions =
+    isPython &&
+    selectionCollapsed &&
+    !suggestDismissed &&
+    (Boolean(suggestions.ghost) || suggestions.items.length > 0);
+
   const flushSave = useCallback(
-    async (textToSave, recordSnapshot = false) => {
+    async (textToSave, recordSnapshot = false, targetId = file.id) => {
       window.clearTimeout(saveTimer.current);
-      writeLocalCode(storageId, file.id, textToSave);
-      if (recordSnapshot) {
-        setSnapshots(saveSnapshot(storageId, file.id, textToSave));
+      writeLocalCode(storageId, targetId, textToSave);
+      if (recordSnapshot && targetId === activeFileIdRef.current) {
+        setSnapshots(saveSnapshot(storageId, targetId, textToSave));
       }
       if (!accountSyncEnabled) {
         setSaveStatus("saved");
@@ -700,7 +944,7 @@ function IdeView({
       }
       setSaveStatus("saving");
       try {
-        await onSaveRemote(file.id, textToSave);
+        await onSaveRemote(targetId, textToSave);
         setSaveStatus("saved");
       } catch {
         setSaveStatus("error");
@@ -708,6 +952,22 @@ function IdeView({
     },
     [accountSyncEnabled, file.id, onSaveRemote, storageId],
   );
+
+  useEffect(() => {
+    const prevId = activeFileIdRef.current;
+    if (prevId !== file.id) {
+      flushSave(latestCodeRef.current, false, prevId);
+      activeFileIdRef.current = file.id;
+    }
+    const fresh = readLocalCode(storageId, file.id);
+    setCode(fresh);
+    setSnapshots(readSnapshots(storageId, file.id));
+    setSaveStatus("saved");
+    setCursorPos(0);
+    setSelectionCollapsed(true);
+    setSuggestDismissed(false);
+    setActiveSuggestIdx(0);
+  }, [file.id, storageId, flushSave]);
 
   useEffect(
     () => () => {
@@ -746,20 +1006,90 @@ function IdeView({
       highlightRef.current.scrollLeft = area.scrollLeft;
     }
     if (gutterRef.current) gutterRef.current.scrollTop = area.scrollTop;
+    setScrollPos({ top: area.scrollTop, left: area.scrollLeft });
   };
 
-  const changeCode = (next) => {
+  const syncCaret = (area = textareaRef.current) => {
+    if (!area) return;
+    setCursorPos(area.selectionStart);
+    setSelectionCollapsed(area.selectionStart === area.selectionEnd);
+  };
+
+  const recordTypedAnimation = useCallback((prev, next) => {
+    if (next.length <= prev.length) return;
+    let start = 0;
+    const minLen = Math.min(prev.length, next.length);
+    while (start < minLen && prev[start] === next[start]) start += 1;
+    let pEnd = prev.length - 1;
+    let nEnd = next.length - 1;
+    while (pEnd >= start && nEnd >= start && prev[pEnd] === next[nEnd]) {
+      pEnd -= 1;
+      nEnd -= 1;
+    }
+    const insertStart = start;
+    const insertEnd = nEnd + 1;
+    if (insertEnd <= insertStart || insertEnd - insertStart > 160) return;
+
+    const now = performance.now();
+    const additions = [];
+    let pos = 0;
+    const allLines = next.split("\n");
+    for (let li = 0; li < allLines.length; li += 1) {
+      const lineLen = allLines[li].length;
+      const lineStart = pos;
+      const lineEnd = pos + lineLen;
+      const overlapStart = Math.max(insertStart, lineStart);
+      const overlapEnd = Math.min(insertEnd, lineEnd);
+      if (overlapEnd > overlapStart) {
+        additions.push({
+          id: typedSeqRef.current++,
+          lineIndex: li,
+          colStart: overlapStart - lineStart,
+          colEnd: overlapEnd - lineStart,
+          expiresAt: now + 780,
+        });
+      }
+      pos = lineEnd + 1;
+    }
+
+    if (!additions.length) return;
+    setTypedTrail((old) => [
+      ...old.filter((entry) => entry.expiresAt > now).slice(-16),
+      ...additions,
+    ]);
+    window.setTimeout(() => {
+      const cutoff = performance.now();
+      setTypedTrail((old) => old.filter((entry) => entry.expiresAt > cutoff));
+    }, 800);
+  }, []);
+
+  const changeCode = (next, nextCursor = null) => {
+    recordTypedAnimation(latestCodeRef.current, next);
     setCode(next);
     writeLocalCode(storageId, file.id, next);
     setSaveStatus("saving");
+    setSuggestDismissed(false);
+    setActiveSuggestIdx(0);
     window.clearTimeout(saveTimer.current);
+    const id = file.id;
     saveTimer.current = window.setTimeout(() => {
-      flushSave(next, false);
+      flushSave(next, false, id);
     }, 800);
+
+    if (nextCursor !== null) {
+      setCursorPos(nextCursor);
+      setSelectionCollapsed(true);
+      window.requestAnimationFrame(() => {
+        const area = textareaRef.current;
+        if (!area) return;
+        area.selectionStart = nextCursor;
+        area.selectionEnd = nextCursor;
+      });
+    }
   };
 
   const handleBack = async () => {
-    await flushSave(latestCodeRef.current, true);
+    await flushSave(latestCodeRef.current, true, file.id);
     onBack();
   };
 
@@ -808,6 +1138,9 @@ function IdeView({
           setStdinValue("");
           setPendingInput({ prompt: message.prompt || "" });
           break;
+        case "fs-sync":
+          onFsSync?.(message.files || []);
+          break;
         case "starting":
           setStatus("loading");
           break;
@@ -845,10 +1178,25 @@ function IdeView({
     return worker;
   };
 
+  const resolveRunTarget = () => {
+    if (isPython) return { targetFile: file, sourceCode: latestCodeRef.current };
+    const pyEntry =
+      allFiles.find((e) => e.node.id === lastPythonIdRef.current) ||
+      allFiles.find((e) => isPythonFileName(e.node.name));
+    if (pyEntry) {
+      return {
+        targetFile: pyEntry.node,
+        sourceCode: readLocalCode(storageId, pyEntry.node.id),
+      };
+    }
+    return { targetFile: file, sourceCode: latestCodeRef.current };
+  };
+
   const executeRun = (inputs) => {
     if (busy) return;
+    const { targetFile, sourceCode } = resolveRunTarget();
     recordActivity(storageId, "python");
-    flushSave(latestCodeRef.current, true);
+    flushSave(latestCodeRef.current, true, file.id);
     setEntries([]);
     setElapsed(null);
     setStatus("loading");
@@ -856,9 +1204,24 @@ function IdeView({
     setStdinValue("");
     sawStderrRef.current = false;
 
+    const workspaceFiles = allFiles
+      .filter((entry) => !entry.node.archived)
+      .map(({ node, folderNames }) => ({
+        path: [...folderNames, node.name].join("/"),
+        name: node.name,
+        content: node.id === file.id ? latestCodeRef.current : readLocalCode(storageId, node.id),
+      }));
+
     try {
       const worker = ensureWorker();
-      worker.postMessage({ type: "run", code, interactive: supportsConsoleInput, inputs });
+      worker.postMessage({
+        type: "run",
+        code: sourceCode,
+        files: workspaceFiles,
+        interactive: supportsConsoleInput,
+        inputs,
+        targetName: targetFile.name,
+      });
     } catch {
       setStatus("error");
       append("Couldn't start the Python runtime in this browser.", "err");
@@ -896,40 +1259,227 @@ function IdeView({
 
   const requestRun = () => {
     if (busy) return;
-    const count = (code.match(/\binput\s*\(/g) || []).length;
-    if (count > 0 && !supportsConsoleInput) {
-      setInputDialog(Array.from({ length: Math.max(1, count) }, () => ""));
+    const { sourceCode } = resolveRunTarget();
+    const prompts = extractInputPrompts(sourceCode);
+    if (prompts.length > 0 && !supportsConsoleInput) {
+      setInputDialog(prompts.map((prompt) => ({ prompt, value: "" })));
       return;
     }
     executeRun([]);
   };
 
   const submitInputs = () => {
-    const values = inputDialog ?? [];
+    const values = (inputDialog ?? []).map((item) => item.value);
     setInputDialog(null);
     executeRun(values);
   };
 
+  const acceptSuggestion = (chosen = null) => {
+    const area = textareaRef.current;
+    const pos = area ? area.selectionStart : cursorPos;
+    const selectedItem = chosen || suggestions.items[activeSuggestIdx] || suggestions.items[0];
+    if (chosen || (!suggestions.ghost && selectedItem)) {
+      const insert = selectedItem.insertText;
+      const start = suggestions.replaceStart;
+      const next = `${code.slice(0, start)}${insert}${code.slice(pos)}`;
+      const caretOffset = selectedItem.cursorOffset ? insert.length + selectedItem.cursorOffset : insert.length;
+      changeCode(next, start + caretOffset);
+      return true;
+    }
+    if (suggestions.ghost) {
+      const next = `${code.slice(0, pos)}${suggestions.ghost}${code.slice(pos)}`;
+      changeCode(next, pos + suggestions.ghost.length);
+      return true;
+    }
+    return false;
+  };
+
   const handleKeyDown = (event) => {
+    const area = event.currentTarget;
+    const start = area.selectionStart;
+    const end = area.selectionEnd;
+
+    if (event.key === "Escape") {
+      setSuggestDismissed(true);
+      return;
+    }
+
+    if (showSuggestions && suggestions.items.length > 0) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setActiveSuggestIdx((prev) => (prev + 1) % suggestions.items.length);
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setActiveSuggestIdx((prev) => (prev - 1 + suggestions.items.length) % suggestions.items.length);
+        return;
+      }
+    }
+
+    if (event.key === "ArrowRight" && start === end && suggestions.ghost && !suggestDismissed) {
+      event.preventDefault();
+      acceptSuggestion();
+      return;
+    }
+
     if (event.key === "Tab") {
       event.preventDefault();
-      const area = event.currentTarget;
-      const start = area.selectionStart;
-      const end = area.selectionEnd;
-      changeCode(`${code.slice(0, start)}    ${code.slice(end)}`);
-      window.requestAnimationFrame(() => {
-        area.selectionStart = start + 4;
-        area.selectionEnd = start + 4;
-      });
-    } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+      if (!event.shiftKey && start === end && showSuggestions && acceptSuggestion()) {
+        return;
+      }
+
+      if (event.shiftKey) {
+        const lineStart = code.lastIndexOf("\n", start - 1) + 1;
+        const lineEndIdx = code.indexOf("\n", end);
+        const blockEnd = lineEndIdx === -1 ? code.length : lineEndIdx;
+        const block = code.slice(lineStart, blockEnd);
+        const updated = block
+          .split("\n")
+          .map((l) => l.replace(/^ {1,4}/, ""))
+          .join("\n");
+        const removed = block.length - updated.length;
+        changeCode(`${code.slice(0, lineStart)}${updated}${code.slice(blockEnd)}`, Math.max(lineStart, end - removed));
+        return;
+      }
+
+      changeCode(`${code.slice(0, start)}    ${code.slice(end)}`, start + 4);
+      return;
+    }
+
+    if (event.key === "Enter" && !event.metaKey && !event.ctrlKey) {
       event.preventDefault();
-      flushSave(latestCodeRef.current, true);
+      const lineStart = code.lastIndexOf("\n", start - 1) + 1;
+      const currentLineBefore = code.slice(lineStart, start);
+      const baseIndent = /^\s*/.exec(currentLineBefore)?.[0] || "";
+      const extraIndent = /:\s*$/.test(currentLineBefore) ? "    " : "";
+      const charBefore = code[start - 1];
+      const charAfter = code[end];
+      if ((charBefore === "(" && charAfter === ")") || (charBefore === "[" && charAfter === "]") || (charBefore === "{" && charAfter === "}")) {
+        const nextText = `${code.slice(0, start)}\n${baseIndent}    \n${baseIndent}${code.slice(end)}`;
+        changeCode(nextText, start + 1 + baseIndent.length + 4);
+        return;
+      }
+      const nextIndent = `${baseIndent}${extraIndent}`;
+      changeCode(`${code.slice(0, start)}\n${nextIndent}${code.slice(end)}`, start + 1 + nextIndent.length);
+      return;
+    }
+
+    if (PAIRS[event.key] && !event.metaKey && !event.ctrlKey && !event.altKey && isPython) {
+      const closer = PAIRS[event.key];
+      if (start === end && (event.key === '"' || event.key === "'" || event.key === ")" || event.key === "]" || event.key === "}")) {
+        if (code[start] === event.key && (event.key === '"' || event.key === "'")) {
+          event.preventDefault();
+          changeCode(code, start + 1);
+          return;
+        }
+      }
+      event.preventDefault();
+      if (start !== end) {
+        const selected = code.slice(start, end);
+        changeCode(`${code.slice(0, start)}${event.key}${selected}${closer}${code.slice(end)}`, start + selected.length + 2);
+      } else {
+        changeCode(`${code.slice(0, start)}${event.key}${closer}${code.slice(end)}`, start + 1);
+      }
+      return;
+    }
+
+    if ((event.key === ")" || event.key === "]" || event.key === "}") && start === end && code[start] === event.key) {
+      event.preventDefault();
+      changeCode(code, start + 1);
+      return;
+    }
+
+    if (event.key === "Backspace" && start === end && start > 0 && isPython) {
+      const prevChar = code[start - 1];
+      const nextChar = code[start];
+      if (PAIRS[prevChar] && PAIRS[prevChar] === nextChar) {
+        event.preventDefault();
+        changeCode(`${code.slice(0, start - 1)}${code.slice(start + 1)}`, start - 1);
+        return;
+      }
+    }
+
+    if ((event.metaKey || event.ctrlKey) && event.key === "/") {
+      event.preventDefault();
+      const lineStart = code.lastIndexOf("\n", start - 1) + 1;
+      const lineEndIdx = code.indexOf("\n", end);
+      const blockEnd = lineEndIdx === -1 ? code.length : lineEndIdx;
+      const blockLines = code.slice(lineStart, blockEnd).split("\n");
+      const allCommented = blockLines.every((l) => !l.trim() || /^\s*#/.test(l));
+      const toggled = blockLines
+        .map((l) => {
+          if (!l.trim()) return l;
+          return allCommented ? l.replace(/^(\s*)#\s?/, "$1") : l.replace(/^(\s*)/, "$1# ");
+        })
+        .join("\n");
+      changeCode(`${code.slice(0, lineStart)}${toggled}${code.slice(blockEnd)}`, lineStart + toggled.length);
+      return;
+    }
+
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      flushSave(latestCodeRef.current, true, file.id);
+      pushToast({ title: `Saved ${file.name}`, status: "done" });
     } else if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
       event.preventDefault();
       requestRun();
     }
   };
 
+  const submitIdeNewFile = async (event) => {
+    event.preventDefault();
+    const raw = newFileName.trim();
+    if (!raw) return;
+    const finalName = !/\.[A-Za-z0-9]{1,8}$/.test(raw) ? `${raw}.py` : raw;
+    const created = await onCreateFile?.(finalName, "");
+    if (created?.id && !isPythonFileName(finalName)) {
+      addBoundId(storageId, activeScriptEntry.node.id, created.id);
+      setBindingVersion((v) => v + 1);
+    }
+    setNewFileName("");
+    setNewFileOpen(false);
+  };
+
+  const handleCreateMissingRef = async (missingName) => {
+    const created = await onCreateFile?.(missingName, "");
+    if (created?.id) {
+      addBoundId(storageId, activeScriptEntry.node.id, created.id);
+      setBindingVersion((v) => v + 1);
+    }
+  };
+
+  const runTarget = activeScriptEntry.node;
+  const beforeCaretText = code.slice(0, cursorPos);
+  const cursorLine = beforeCaretText.split("\n").length - 1;
+  const cursorCol = cursorPos - (beforeCaretText.lastIndexOf("\n") + 1);
+
+  useLayoutEffect(() => {
+    const area = textareaRef.current;
+    const codebox = area?.parentElement;
+    if (!area || !codebox || !editorFocused || !selectionCollapsed) return;
+
+    const { x, y } = getCaretXY(area);
+    const box = codebox.getBoundingClientRect();
+    codebox.style.setProperty("--pyide-caret-x", `${x - box.left}px`);
+    codebox.style.setProperty("--pyide-caret-y", `${y - box.top}px`);
+    codebox.style.setProperty("--pyide-caret-height", getComputedStyle(area).lineHeight);
+  }, [code, cursorPos, cursorLine, cursorCol, editorFocused, selectionCollapsed, scrollPos]);
+
+  const activeAnimatedByLine = useMemo(() => {
+    const map = new Map();
+    for (const entry of typedTrail) {
+      let colMap = map.get(entry.lineIndex);
+      if (!colMap) {
+        colMap = new Map();
+        map.set(entry.lineIndex, colMap);
+      }
+      for (let c = entry.colStart; c < entry.colEnd; c += 1) {
+        colMap.set(c, entry);
+      }
+    }
+    return map;
+  }, [typedTrail]);
   const statusLabel = pendingInput
     ? "Waiting for input"
     : status === "loading"
@@ -956,10 +1506,19 @@ function IdeView({
           ? "Saved to account"
           : "Saved locally";
 
+  const popupTop = Math.max(24, (Math.max(0, suggestions.lineIndex) + 1) * 25 - scrollPos.top + 14);
+  const popupLeft = Math.max(16, Math.min(360, suggestions.col * 8.2 - scrollPos.left + 16));
+
   return (
     <section className="pyide reveal">
       <div className="pyide__bar">
-        <button type="button" className="pyide__back" onClick={handleBack} title={`Back to ${backLabel}`}>
+        <button
+          type="button"
+          className="pyide__back"
+          onClick={handleBack}
+          title={`Back to ${backLabel}`}
+          aria-label={`Back to ${backLabel}`}
+        >
           <Icon name="arrowLeft" size={16} />
           <span>{backLabel}</span>
         </button>
@@ -967,8 +1526,7 @@ function IdeView({
         <div className="pyide__tabs">
           <span className="pyide__tab is-active">
             <PythonMark />
-            {file.name}
-            <span className="pyide__tab-dot" />
+            <span className="pyide__tab-name">{file.name}</span>
           </span>
         </div>
 
@@ -976,12 +1534,23 @@ function IdeView({
           <button
             type="button"
             className="pyide__bar-btn"
+            onClick={() => setExplorerOpen((prev) => !prev)}
+            title="Toggle relevant project files"
+            aria-label={`Toggle files (${relevantFiles.length})`}
+          >
+            <Icon name="folder" size={14} />
+            <span>Files ({relevantFiles.length})</span>
+          </button>
+          <button
+            type="button"
+            className="pyide__bar-btn"
             onClick={() => {
-              flushSave(latestCodeRef.current, true);
+              flushSave(latestCodeRef.current, true, file.id);
               pushToast({ title: `Saved ${file.name}`, status: "done" });
             }}
             disabled={saveStatus === "saving"}
             title="Save to account (Ctrl+S)"
+            aria-label="Save"
           >
             <Icon name="save" size={14} />
             <span>Save</span>
@@ -994,14 +1563,119 @@ function IdeView({
               pushToast({ title: `Exported ${file.name}`, status: "done" });
             }}
             title={`Download ${file.name}`}
+            aria-label={`Export ${file.name}`}
           >
             <Icon name="download" size={14} />
-            <span>Export .py</span>
+            <span>Export</span>
           </button>
         </div>
       </div>
 
-      <div className="pyide__body">
+      <div className={`pyide__body${explorerOpen ? "" : " is-explorer-closed"}`}>
+        {explorerOpen && (
+          <aside className="pyide__explorer" aria-label="Workspace files">
+            <div className="pyide__explorer-head">
+              <span>Files</span>
+              <div className="pyide__explorer-actions">
+                <label className="pyide__explorer-btn" title="Upload .txt, .csv, or .py file">
+                  <Icon name="download" size={13} />
+                  <input
+                    type="file"
+                    multiple
+                    accept=".py,.txt,.csv,.json,.md"
+                    style={{ display: "none" }}
+                    onChange={async (event) => {
+                      const picked = Array.from(event.target.files || []);
+                      if (picked.length) {
+                        const created = await onUploadFiles?.(picked);
+                        for (const node of created || []) {
+                          if (node?.id && !isPythonFileName(node.name)) {
+                            addBoundId(storageId, activeScriptEntry.node.id, node.id);
+                          }
+                        }
+                        setBindingVersion((v) => v + 1);
+                      }
+                      event.target.value = "";
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="pyide__explorer-btn"
+                  title="New file (e.g. quotes.txt)"
+                  onClick={() => setNewFileOpen((prev) => !prev)}
+                >
+                  <Icon name="plus" size={14} />
+                </button>
+              </div>
+            </div>
+
+            {newFileOpen && (
+              <form className="pyide__explorer-new" onSubmit={submitIdeNewFile}>
+                <input
+                  value={newFileName}
+                  autoFocus
+                  placeholder="quotes.txt or app.py"
+                  onChange={(event) => setNewFileName(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") setNewFileOpen(false);
+                  }}
+                />
+              </form>
+            )}
+
+            <div className="pyide__explorer-list">
+              <span className="pyide__explorer-group">Active script</span>
+              {relevantFiles
+                .filter((node) => node.id === activeScriptEntry.node.id)
+                .map((node) => (
+                  <button
+                    key={node.id}
+                    type="button"
+                    className={`pyide__explorer-item${node.id === file.id ? " is-active" : ""}`}
+                    onClick={() => onSwitchFile?.(node.id)}
+                  >
+                    <span className="pyide__explorer-name">{node.name}</span>
+                    <span className="pyide__explorer-ext">{fileExtensionLabel(node.name)}</span>
+                  </button>
+                ))}
+
+              <span className="pyide__explorer-group">Linked files</span>
+              {relevantFiles
+                .filter((node) => node.id !== activeScriptEntry.node.id)
+                .map((node) => (
+                  <button
+                    key={node.id}
+                    type="button"
+                    className={`pyide__explorer-item${node.id === file.id ? " is-active" : ""}`}
+                    onClick={() => onSwitchFile?.(node.id)}
+                  >
+                    <span className="pyide__explorer-name">{node.name}</span>
+                    <span className="pyide__explorer-ext">{fileExtensionLabel(node.name)}</span>
+                  </button>
+                ))}
+
+              {missingRefs.map((refName) => (
+                <button
+                  key={`missing-${refName}`}
+                  type="button"
+                  className="pyide__explorer-missing"
+                  onClick={() => handleCreateMissingRef(refName)}
+                  title={`Create & link ${refName} for open()`}
+                >
+                  <span className="pyide__explorer-name">+ Create {refName}</span>
+                </button>
+              ))}
+
+              {relevantFiles.length <= 1 && missingRefs.length === 0 && (
+                <p className="pyide__explorer-empty">
+                  Only linked data files (like quotes.txt) appear here. Use + above to attach one.
+                </p>
+              )}
+            </div>
+          </aside>
+        )}
+
         <div
           className="pyide__editor"
           style={{
@@ -1010,9 +1684,12 @@ function IdeView({
           }}
         >
           <div className="pyide__file-head">
-            <PythonMark />
-            <span className="pyide__file-name">{file.name}</span>
-            <span className="pyide__file-state">Python · {lines.length} lines</span>
+            <span className="pyide__file-state">
+              {isPython
+                ? "Tab accepts suggestions · Ctrl+Enter runs"
+                : "Data file · Available when you run Python"}
+            </span>
+            <span className="pyide__line-count">{lines.length} lines</span>
           </div>
 
           <div className="pyide__codearea">
@@ -1023,23 +1700,93 @@ function IdeView({
             </div>
             <div className="pyide__codebox">
               <pre className="pyide__highlight" ref={highlightRef} aria-hidden="true">
-                {lines.map((line, i) => (
-                  <div className="pyide__hl-line" key={i}>{highlightLine(line, `l${i}`)}</div>
-                ))}
+                {lines.map((line, i) => {
+                  const animatedCols = activeAnimatedByLine.get(i) || new Map();
+                  const hasGhostHere =
+                    isPython && i === suggestions.lineIndex && !suggestDismissed && suggestions.ghost;
+
+                  if (!hasGhostHere) {
+                    return (
+                      <div className="pyide__hl-line" key={i}>
+                        {renderSegment(line, 0, animatedCols, `l${i}`, isPython)}
+                      </div>
+                    );
+                  }
+
+                  const head = line.slice(0, suggestions.col);
+                  const tail = line.slice(suggestions.col);
+                  return (
+                    <div className="pyide__hl-line" key={i}>
+                      {head
+                        ? renderSegment(head, 0, animatedCols, `l${i}a`, true)
+                        : null}
+                      <span className="pyide__ghost">
+                        {suggestions.ghost}
+                        <span className="pyide__ghost-badge">Tab</span>
+                      </span>
+                      {tail ? renderSegment(tail, suggestions.col, animatedCols, `l${i}b`, true) : null}
+                    </div>
+                  );
+                })}
               </pre>
               <textarea
                 ref={textareaRef}
                 className="pyide__textarea"
                 value={code}
-                onChange={(event) => changeCode(event.target.value)}
+                onChange={(event) => {
+                  const area = event.currentTarget;
+                  changeCode(area.value);
+                  setCursorPos(area.selectionStart);
+                  setSelectionCollapsed(area.selectionStart === area.selectionEnd);
+                }}
+                onFocus={() => {
+                  setEditorFocused(true);
+                  syncCaret();
+                }}
+                onBlur={() => {
+                  setEditorFocused(false);
+                }}
                 onScroll={syncScroll}
                 onKeyDown={handleKeyDown}
+                onClick={(event) => syncCaret(event.currentTarget)}
+                onKeyUp={(event) => syncCaret(event.currentTarget)}
+                onSelect={(event) => syncCaret(event.currentTarget)}
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"
                 wrap="off"
                 aria-label={`${file.name} source code`}
               />
+              {editorFocused && selectionCollapsed && (
+                <span className="pyide__caret-glide" aria-hidden="true" />
+              )}
+
+              {showSuggestions && suggestions.items.length > 0 && (
+                <div
+                  className="pyide__suggest"
+                  style={{ top: `${popupTop}px`, left: `${popupLeft}px` }}
+                  role="listbox"
+                  aria-label="Code suggestions"
+                >
+                  {suggestions.items.map((item, idx) => (
+                    <button
+                      key={`${item.kind}-${item.label}`}
+                      type="button"
+                      className={`pyide__suggest-item${idx === activeSuggestIdx ? " is-selected" : ""}`}
+                      onMouseDown={(event) => {
+                        event.preventDefault();
+                        acceptSuggestion(item);
+                      }}
+                    >
+                      <span className="pyide__suggest-left">
+                        <span className="pyide__suggest-kind">{item.kind}</span>
+                        <span>{item.label}</span>
+                      </span>
+                      <span className="pyide__suggest-detail">{item.detail}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1115,7 +1862,7 @@ function IdeView({
                   </span>
                   <p>{status === "loading" ? "Starting Python…" : "Running your code…"}</p>
                   <span className="pyide__output-hint">
-                    {status === "loading" ? "The runtime is downloading, only the first time" : file.name}
+                    {status === "loading" ? "The runtime is downloading, only the first time" : runTarget.name}
                   </span>
                 </>
               ) : (
@@ -1123,9 +1870,9 @@ function IdeView({
                   <span className="pyide__output-icon">
                     <Icon name="terminal" size={20} />
                   </span>
-                  <p>Press play to run your code</p>
+                  <p>Run {runTarget.name} to see output</p>
                   <span className="pyide__output-hint">
-                    Full Python standard library available, including random
+                    Project files are available to open() when you run Python
                   </span>
                 </>
               )}
@@ -1137,7 +1884,7 @@ function IdeView({
       <div className="pyide__status">
         <CallChip
           icon="file"
-          name={file.name}
+          name="Save"
           argument={savedLabel}
           status={saveStatus === "saving" ? "running" : saveStatus === "error" ? "error" : "done"}
           expectedMs={700}
@@ -1150,6 +1897,7 @@ function IdeView({
         <button
           type="button"
           className="pyide__history"
+          aria-label="View history"
           onClick={() => {
             setSnapshots(readSnapshots(storageId, file.id));
             setHistoryOpen(true);
@@ -1165,8 +1913,8 @@ function IdeView({
           className={`pyide__run${status === "running" ? " is-stop" : ""}`}
           onClick={status === "running" ? stopRun : requestRun}
           disabled={status === "loading"}
-          title={status === "running" ? "Stop" : "Run (Ctrl+Enter)"}
-          aria-label={status === "running" ? `Stop ${file.name}` : `Run ${file.name}`}
+          title={status === "running" ? "Stop" : `Run ${runTarget.name} (Ctrl+Enter)`}
+          aria-label={status === "running" ? `Stop ${runTarget.name}` : `Run ${runTarget.name}`}
         >
           {status === "loading" ? (
             <span className="pyide__spinner" />
@@ -1199,17 +1947,17 @@ function IdeView({
             </div>
 
             <div className="pyide__dialog-fields">
-              {inputDialog.map((value, index) => (
+              {inputDialog.map((item, index) => (
                 <label className="pyide__dialog-field" key={index}>
-                  <span>Input {index + 1}</span>
+                  <span>{item.prompt || `Input ${index + 1}`}</span>
                   <input
                     className="pyide__dialog-input"
-                    value={value}
+                    value={item.value}
                     autoFocus={index === 0}
-                    placeholder={`Value ${index + 1}`}
+                    placeholder={item.prompt || `Value ${index + 1}`}
                     onChange={(event) =>
                       setInputDialog((prev) =>
-                        prev.map((item, i) => (i === index ? event.target.value : item))
+                        prev.map((row, i) => (i === index ? { ...row, value: event.target.value } : row)),
                       )
                     }
                     onKeyDown={(event) => {
@@ -1226,7 +1974,7 @@ function IdeView({
             <button
               type="button"
               className="pyide__dialog-add"
-              onClick={() => setInputDialog((prev) => [...prev, ""])}
+              onClick={() => setInputDialog((prev) => [...prev, { prompt: `Input ${prev.length + 1}`, value: "" }])}
             >
               <Icon name="plus" size={13} />
               Add another input
@@ -1414,7 +2162,7 @@ export default function PythonWorkspace({ user, codeSize = "md" }) {
     }
   };
 
-  const createProject = async (name) => {
+  const createProject = async (name, initialContent = "", switchToNew = true) => {
     const file = {
       id: makeId("file"),
       name,
@@ -1422,17 +2170,17 @@ export default function PythonWorkspace({ user, codeSize = "md" }) {
       archived: false,
       modifiedAt: Date.now(),
     };
-    writeLocalCode(storageId, file.id, "");
+    writeLocalCode(storageId, file.id, initialContent);
     const folderNames = trail.map((folder) => folder.name);
     const nextTree = insertInto(treeRef.current, path, file);
     setTree(nextTree);
-    setOpenFileId(file.id);
+    if (switchToNew) setOpenFileId(file.id);
 
     if (accountSyncEnabled) {
       setSyncState("syncing");
       try {
         const title = encodeRemoteTitle(folderNames, file.name, false);
-        const saved = await saveFileToAccount(user, { title, code: "" });
+        const saved = await saveFileToAccount(user, { title, code: initialContent });
         if (saved?.id) {
           setTree((prev) =>
             updateNodeById(prev, file.id, (item) => ({ ...item, remoteId: saved.id })),
@@ -1441,6 +2189,67 @@ export default function PythonWorkspace({ user, codeSize = "md" }) {
         setSyncState("synced");
       } catch {
         setSyncState("error");
+      }
+    }
+    return file;
+  };
+
+  const handleUploadFiles = async (browserFiles) => {
+    const affected = [];
+    for (const browserFile of browserFiles) {
+      const content = await browserFile.text();
+      const existing = allFiles.find(
+        (entry) => entry.node.name.toLowerCase() === browserFile.name.toLowerCase(),
+      );
+      if (existing) {
+        writeLocalCode(storageId, existing.node.id, content);
+        await syncFileToAccount(existing.node.id, content);
+        affected.push(existing.node);
+      } else {
+        const created = await createProject(
+          browserFile.name,
+          content,
+          browserFiles.length === 1 && !openFileId,
+        );
+        if (created) affected.push(created);
+      }
+    }
+    if (affected.length > 0) {
+      pushToast({
+        title: `Imported ${affected.length} file${affected.length === 1 ? "" : "s"}`,
+        subtitle: "Available in your workspace & Python open().",
+        status: "done",
+      });
+    }
+    return affected;
+  };
+
+  const handleFsSync = async (fsFiles) => {
+    const activePy = openFileId && isPythonFileName(openFile?.name)
+      ? openFileId
+      : allFiles.find((e) => e.node.id === openFileId || isPythonFileName(e.node.name))?.node.id;
+
+    for (const entry of fsFiles || []) {
+      if (!entry?.name) continue;
+      const existing = collectFiles(treeRef.current).find(
+        (item) => item.node.name === entry.name || [...item.folderNames, item.node.name].join("/") === entry.name,
+      );
+      if (existing) {
+        writeLocalCode(storageId, existing.node.id, entry.content);
+        await syncFileToAccount(existing.node.id, entry.content);
+        if (activePy && !isPythonFileName(existing.node.name)) {
+          addBoundId(storageId, activePy, existing.node.id);
+        }
+      } else {
+        const created = await createProject(entry.name, entry.content, false);
+        if (created?.id && activePy && !isPythonFileName(created.name)) {
+          addBoundId(storageId, activePy, created.id);
+        }
+        pushToast({
+          title: `Created ${entry.name}`,
+          subtitle: "Saved from Python file output.",
+          status: "done",
+        });
       }
     }
   };
@@ -1590,10 +2399,15 @@ export default function PythonWorkspace({ user, codeSize = "md" }) {
     return (
       <IdeView
         file={openFile}
+        allFiles={allFiles}
         storageId={storageId}
         accountSyncEnabled={accountSyncEnabled}
         codeSize={codeSize}
         onSaveRemote={syncFileToAccount}
+        onSwitchFile={(id) => setOpenFileId(id)}
+        onCreateFile={(name, content) => createProject(name, content, true)}
+        onUploadFiles={handleUploadFiles}
+        onFsSync={handleFsSync}
         backLabel={folderName}
         onBack={() => setOpenFileId(null)}
       />
@@ -1616,7 +2430,8 @@ export default function PythonWorkspace({ user, codeSize = "md" }) {
       onOpen={(file) => setOpenFileId(file.id)}
       onEnterFolder={(folder) => setPath((prev) => [...prev, folder.id])}
       onNewFolder={createFolder}
-      onNewProject={createProject}
+      onNewProject={(name) => createProject(name, "", true)}
+      onUploadFiles={handleUploadFiles}
       onExportItem={handleExportItem}
       onExportAll={handleExportAll}
       onToggleArchive={handleToggleArchive}

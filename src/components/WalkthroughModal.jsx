@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Stepper, Step } from "./reactbits/Stepper";
 import { BorderGlow } from "./reactbits/BorderGlow";
+import { Typewriter } from "./reactbits/Typewriter";
 
 const STEPS = [
   {
@@ -218,7 +219,7 @@ export default function WalkthroughModal({ onFinish }) {
               Welcome to <span>Xenon</span>
             </h2>
             <p className="wt-welcome__sub">
-              Your OCR Computer Science &amp; Python workspace.
+              <Typewriter text="Your OCR Computer Science & Python workspace." speedMs={24} />
             </p>
             <div className="wt-welcome__bar" aria-hidden="true">
               <span />

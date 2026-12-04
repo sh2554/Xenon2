@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SUGGESTIONS, answer } from "../lib/askXenon";
 import { ThoughtLine } from "./reactbits/ThoughtLine";
+import { Typewriter } from "./reactbits/Typewriter";
 
 const uid = () =>
   globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
@@ -37,6 +38,7 @@ export default function AskXenon({ messages, setMessages, user }) {
   const [typing, setTyping] = useState(false);
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
+  const replyTimerRef = useRef(0);
 
   const meta = user?.user_metadata || {};
   const rawName = meta.full_name || meta.first_name || meta.username || user?.email || "You";
@@ -56,6 +58,7 @@ export default function AskXenon({ messages, setMessages, user }) {
 
   useEffect(() => {
     inputRef.current?.focus();
+    return () => window.clearTimeout(replyTimerRef.current);
   }, []);
 
   const send = (raw) => {
@@ -64,19 +67,31 @@ export default function AskXenon({ messages, setMessages, user }) {
 
     setMessages((prev) => [...prev, { id: uid(), role: "user", text }]);
     setDraft("");
+    if (inputRef.current) inputRef.current.style.height = "auto";
     setTyping(true);
 
-    const reply = answer(text);
+    const reply = answer(text, messages);
     const started = performance.now();
-    window.setTimeout(() => {
+    replyTimerRef.current = window.setTimeout(() => {
       const elapsed = Number(((performance.now() - started) / 1000).toFixed(1));
-      setMessages((prev) => [...prev, { id: uid(), role: "assistant", elapsed, ...reply }]);
+      setMessages((prev) => [...prev, { id: uid(), role: "assistant", elapsed, stream: true, ...reply }]);
       setTyping(false);
+      replyTimerRef.current = 0;
     }, 700);
+  };
+
+  const stop = () => {
+    window.clearTimeout(replyTimerRef.current);
+    replyTimerRef.current = 0;
+    setTyping(false);
   };
 
   const onSubmit = (event) => {
     event.preventDefault();
+    if (typing) {
+      stop();
+      return;
+    }
     send(draft);
   };
 
@@ -87,7 +102,7 @@ export default function AskXenon({ messages, setMessages, user }) {
       <header className="ask__head">
         <h1 className="section-title">Ask Xenon</h1>
         <p className="section-lead">
-          Ask anything about Python, theory, past papers or your account — Xenon answers instantly.
+          Help with Python, Computer Science, exams or your account.
         </p>
       </header>
 
@@ -117,7 +132,18 @@ export default function AskXenon({ messages, setMessages, user }) {
                   />
                 )}
                 {message.topic && <span className="chat__topic">{message.topic}</span>}
-                <p className="chat__text">{renderFormattedText(message.text)}</p>
+                <p className="chat__text">
+                  {message.stream ? (
+                    <Typewriter
+                      text={message.text}
+                      speedMs={12}
+                      chunkSize={2}
+                      renderText={renderFormattedText}
+                    />
+                  ) : (
+                    renderFormattedText(message.text)
+                  )}
+                </p>
                 {message.code && (
                   <pre>
                     <code>{message.code}</code>
@@ -150,23 +176,16 @@ export default function AskXenon({ messages, setMessages, user }) {
               <div className="chat__bubble" aria-label="Xenon is typing">
                 <ThoughtLine
                   working
-                  label="Searching OCR J277 knowledge…"
+                  label="Thinking through your question…"
                   steps={[
-                    "Scanning OCR J277 syllabus",
-                    "Checking Python & exam mark scheme",
-                    "Drafting explanation",
+                    "Identifying the topic",
+                    "Checking relevant details",
+                    "Preparing a clear answer",
                   ]}
-                  shimmer
                   color="#38bdf8"
                   glyphColor="#7dd3fc"
-                  fontSize={13.5}
-                  showTimer
+                  fontSize={13}
                 />
-                <div className="chat__typing">
-                  <span />
-                  <span />
-                  <span />
-                </div>
               </div>
             </div>
           )}
@@ -188,20 +207,33 @@ export default function AskXenon({ messages, setMessages, user }) {
         )}
 
         <form className="chat__composer" onSubmit={onSubmit}>
-          <input
+          <textarea
             ref={inputRef}
             className="chat__input"
-            type="text"
+            rows={1}
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder="Ask Xenon anything…"
+            onChange={(event) => {
+              const target = event.currentTarget;
+              target.style.height = "auto";
+              target.style.height = `${Math.min(target.scrollHeight, 160)}px`;
+              setDraft(target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                if (typing) stop();
+                else send(draft);
+              }
+            }}
+            placeholder="Message Xenon..."
             aria-label="Message Xenon"
           />
           <button
             type="submit"
-            className="chat__send"
-            disabled={!draft.trim() || typing}
-            aria-label="Send message"
+            className={`chat__send${typing ? " is-stop" : ""}`}
+            disabled={!typing && !draft.trim()}
+            aria-label={typing ? "Stop response" : "Send message"}
+            title={typing ? "Stop response" : "Send message"}
           >
             <svg
               width="18"
@@ -214,8 +246,14 @@ export default function AskXenon({ messages, setMessages, user }) {
               strokeLinejoin="round"
               aria-hidden="true"
             >
-              <path d="M22 2 11 13" />
-              <path d="M22 2 15 22 11 13 2 9z" />
+              {typing ? (
+                <rect x="7" y="7" width="10" height="10" rx="1" />
+              ) : (
+                <>
+                  <path d="M22 2 11 13" />
+                  <path d="M22 2 15 22 11 13 2 9z" />
+                </>
+              )}
             </svg>
           </button>
         </form>

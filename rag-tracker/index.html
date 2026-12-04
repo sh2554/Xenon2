@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GCSE Maths RAG Tracker</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236366f1' stroke-width='2'><path stroke-linecap='round' stroke-linejoin='round' d='M9 7h6m-6 4h6m-6 4h6M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z'/></svg>">
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --bg: #090d16;
+      --card-bg: #111827;
+      --card-border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    .topic-card {
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .topic-card {
+        border: 1px solid #d1d5db !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin-bottom: 8px;
+      }
+      .formula-box {
+        display: block !important;
+      }
+    }
+  </style>
+</head>
+<body class="p-4 sm:p-6 md:p-8 antialiased selection:bg-indigo-600 selection:text-white">
+
+  <div class="max-w-6xl mx-auto space-y-6">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-gray-800 no-print">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-indigo-600/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m-6 4h6m-6 4h6M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-white">
+            GCSE Maths RAG Tracker
+          </h1>
+          <p class="text-xs text-gray-400">
+            33 Higher Tier Topics • Red, Amber, Green Revision System
+          </p>
+        </div>
+      </div>
+
+      <!-- Action Buttons with clean SVG icons -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="openFocusPicker()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>
+          </svg>
+          Focus Topic
+        </button>
+
+        <button onclick="window.print()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 border border-gray-800 flex items-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+          </svg>
+          Print
+        </button>
+
+        <button onclick="exportData()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 border border-gray-800 flex items-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          Export
+        </button>
+
+        <button onclick="document.getElementById('import-file').click()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 border border-gray-800 flex items-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          Import
+        </button>
+        <input type="file" id="import-file" class="hidden" accept=".json" onchange="importData(event)">
+
+        <button onclick="confirmReset()" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-gray-900 hover:bg-red-950/40 text-gray-400 hover:text-red-400 border border-gray-800 transition" title="Reset ratings">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Compact Progress Bar & Status Counters -->
+    <section class="bg-gray-900/60 border border-gray-800 rounded-xl p-4 no-print space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="text-gray-400">Mastery:</span>
+          <span id="readiness-score" class="font-bold text-white text-base">0%</span>
+          <span id="readiness-badge" class="px-2 py-0.5 rounded text-[11px] font-medium bg-gray-800 text-gray-400">Starting</span>
+        </div>
+        <div class="flex items-center gap-4 text-xs font-medium">
+          <button onclick="setFilterStatus('green')" class="flex items-center gap-1.5 text-emerald-400 hover:underline">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            Green: <span id="count-green">0</span>
+          </button>
+          <button onclick="setFilterStatus('amber')" class="flex items-center gap-1.5 text-amber-400 hover:underline">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            Amber: <span id="count-amber">0</span>
+          </button>
+          <button onclick="setFilterStatus('red')" class="flex items-center gap-1.5 text-red-400 hover:underline">
+            <span class="w-2 h-2 rounded-full bg-red-500"></span>
+            Red: <span id="count-red">0</span>
+          </button>
+          <button onclick="setFilterStatus('unrated')" class="flex items-center gap-1.5 text-gray-400 hover:underline">
+            <span class="w-2 h-2 rounded-full bg-gray-600"></span>
+            Unrated: <span id="count-unrated">33</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Segmented Bar -->
+      <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden flex">
+        <div id="bar-green" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+        <div id="bar-amber" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%"></div>
+        <div id="bar-red" class="h-full bg-red-500 transition-all duration-300" style="width: 0%"></div>
+      </div>
+    </section>
+
+    <!-- Filters & Search -->
+    <section class="space-y-3 no-print">
+      <div class="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+        <!-- Search -->
+        <div class="relative flex-1">
+          <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+          </div>
+          <input type="text" id="search-input" oninput="handleSearch(this.value)" placeholder="Search topic or keyword..." class="w-full pl-9 pr-8 py-2 rounded-lg bg-gray-900 border border-gray-800 text-white placeholder-gray-500 text-xs focus:outline-none focus:border-indigo-500 transition">
+          <button id="clear-search" onclick="clearSearch()" class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-white text-xs">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Status Filter Pills -->
+        <div class="flex items-center gap-1 text-xs overflow-x-auto">
+          <button onclick="setFilterStatus('all')" id="btn-status-all" class="px-2.5 py-1.5 rounded-lg bg-gray-800 text-white font-medium transition">All</button>
+          <button onclick="setFilterStatus('red')" id="btn-status-red" class="px-2.5 py-1.5 rounded-lg text-gray-400 hover:bg-gray-800 transition flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> Red
+          </button>
+          <button onclick="setFilterStatus('amber')" id="btn-status-amber" class="px-2.5 py-1.5 rounded-lg text-gray-400 hover:bg-gray-800 transition flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Amber
+          </button>
+          <button onclick="setFilterStatus('green')" id="btn-status-green" class="px-2.5 py-1.5 rounded-lg text-gray-400 hover:bg-gray-800 transition flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Green
+          </button>
+          <button onclick="setFilterStatus('unrated')" id="btn-status-unrated" class="px-2.5 py-1.5 rounded-lg text-gray-400 hover:bg-gray-800 transition">Unrated</button>
+        </div>
+      </div>
+
+      <!-- Strand Tabs -->
+      <div class="flex items-center gap-1.5 overflow-x-auto text-xs pb-1">
+        <button onclick="setFilterStrand('all')" id="strand-all" class="px-2.5 py-1 rounded-md bg-gray-800 text-white font-medium whitespace-nowrap">All Topics</button>
+        <button onclick="setFilterStrand('Algebra')" id="strand-Algebra" class="px-2.5 py-1 rounded-md text-gray-400 hover:bg-gray-900 whitespace-nowrap">Algebra</button>
+        <button onclick="setFilterStrand('Geometry & Measures')" id="strand-Geometry" class="px-2.5 py-1 rounded-md text-gray-400 hover:bg-gray-900 whitespace-nowrap">Geometry</button>
+        <button onclick="setFilterStrand('Number')" id="strand-Number" class="px-2.5 py-1 rounded-md text-gray-400 hover:bg-gray-900 whitespace-nowrap">Number</button>
+        <button onclick="setFilterStrand('Probability & Statistics')" id="strand-Stats" class="px-2.5 py-1 rounded-md text-gray-400 hover:bg-gray-900 whitespace-nowrap">Probability & Stats</button>
+        <button onclick="setFilterStrand('Ratio & Proportion')" id="strand-Ratio" class="px-2.5 py-1 rounded-md text-gray-400 hover:bg-gray-900 whitespace-nowrap">Ratio</button>
+      </div>
+    </section>
+
+    <!-- Topic Count indicator -->
+    <div class="flex items-center justify-between text-[11px] text-gray-500 no-print">
+      <div id="showing-count">Showing 33 topics</div>
+      <div class="flex items-center gap-3">
+        <button onclick="expandAllDrawers()" class="hover:text-gray-300 transition">Expand details</button>
+        <span>•</span>
+        <button onclick="collapseAllDrawers()" class="hover:text-gray-300 transition">Collapse details</button>
+      </div>
+    </div>
+
+    <!-- Topics Grid -->
+    <main id="topics-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+      <!-- Dynamic topics inserted here -->
+    </main>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden text-center py-12 bg-gray-900/30 rounded-xl border border-gray-800">
+      <p class="text-sm font-medium text-gray-300">No matching topics</p>
+      <button onclick="resetAllFilters()" class="mt-2 text-xs text-indigo-400 hover:underline">Reset filters</button>
+    </div>
+
+    <!-- Footer -->
+    <footer class="pt-6 pb-10 text-center text-xs text-gray-600 border-t border-gray-900 no-print">
+      GCSE Higher Maths Revision Tracker • Local data persistence enabled
+    </footer>
+
+  </div>
+
+  <!-- Focus Topic Modal -->
+  <div id="focus-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-gray-900 border border-gray-800 max-w-md w-full rounded-xl p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2 text-white font-medium text-sm">
+          <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>
+          </svg>
+          Suggested Focus Topic
+        </div>
+        <button onclick="closeFocusPicker()" class="text-gray-500 hover:text-white p-1 rounded hover:bg-gray-800 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div id="focus-card-target" class="p-4 rounded-lg border border-gray-800 bg-gray-950/60 space-y-2.5">
+        <!-- Rendered target -->
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="rollAnotherFocusTopic()" class="flex-1 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-medium flex items-center justify-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+          Pick Another
+        </button>
+        <button onclick="jumpToTopicAndClose()" class="flex-1 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium flex items-center justify-center gap-1.5 transition">
+          View Topic
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TOPICS_DATA = [
+      {
+        id: "alg_frac_eq",
+        title: "Algebraic Fractions (Equations)",
+        strand: "Algebra",
+        formula: "Multiply through by common denominator: 2/(x+1) + 3/(x-2) = 1 → 2(x-2) + 3(x+1) = (x+1)(x-2)",
+        examTip: "Clear denominators first. Expand, form ax² + bx + c = 0, solve, and check roots don't divide by zero."
+      },
+      {
+        id: "alg_frac_simp",
+        title: "Algebraic Fractions (Simplify)",
+        strand: "Algebra",
+        formula: "(x² - 9)/(x² + 5x + 6) = [(x - 3)(x + 3)] / [(x + 2)(x + 3)] = (x - 3)/(x + 2)",
+        examTip: "Factorise numerator and denominator completely before cancelling. Never cancel terms across + or −."
+      },
+      {
+        id: "area_tri_trig",
+        title: "Area of a Triangle (Trig)",
+        strand: "Geometry & Measures",
+        formula: "Area = ½ a b sin(C)",
+        examTip: "Angle C must be the included angle between sides a and b (SAS)."
+      },
+      {
+        id: "change_subj_twice",
+        title: "Change Subject (subject twice)",
+        strand: "Algebra",
+        formula: "y = (ax + b)/(cx + d) → y(cx + d) = ax + b → cxy - ax = b - dy → x(cy - a) = b - dy → x = (b - dy)/(cy - a)",
+        examTip: "Clear fractions, expand, group target terms on one side, factor out target variable, divide."
+      },
+      {
+        id: "circle_theorems",
+        title: "Circle Theorems",
+        strand: "Geometry & Measures",
+        formula: "• Center angle = 2 × Circumference angle\n• Semicircle angle = 90°\n• Cyclic quad opposite angles = 180°\n• Alternate Segment Theorem\n• Tangent meets radius at 90°",
+        examTip: "Quote the exact theorem statement in full to get reasoning marks."
+      },
+      {
+        id: "completing_square",
+        title: "Completing the Square",
+        strand: "Algebra",
+        formula: "x² + bx + c = (x + b/2)² − (b/2)² + c. Vertex / Turning point is (−b/2, c − (b/2)²)",
+        examTip: "Half the coefficient of x, square it, and always subtract that square."
+      },
+      {
+        id: "cosine_rule",
+        title: "Cosine Rule",
+        strand: "Geometry & Measures",
+        formula: "Side: a² = b² + c² − 2bc cos(A)\nAngle: cos(A) = (b² + c² − a²) / (2bc)",
+        examTip: "Use for SAS (to find side) or SSS (to find angle). Follow BODMAS on 2bc cos(A)."
+      },
+      {
+        id: "histograms",
+        title: "Histograms",
+        strand: "Probability & Statistics",
+        formula: "Frequency Density = Frequency ÷ Class Width\nFrequency = Area = Frequency Density × Class Width",
+        examTip: "The vertical axis is Frequency Density, not frequency. Area represents count."
+      },
+      {
+        id: "prob_successive",
+        title: "Probability of Successive Events",
+        strand: "Probability & Statistics",
+        formula: "AND rule: Multiply along branches P(A and B) = P(A) × P(B)\nOR rule: Add outcomes P(A or B) = P(A) + P(B)",
+        examTip: "'Without replacement' reduces both numerator and total denominator for second pick."
+      },
+      {
+        id: "sine_rule",
+        title: "Sine Rule",
+        strand: "Geometry & Measures",
+        formula: "Sides: a / sin(A) = b / sin(B)\nAngles: sin(A) / a = sin(B) / b",
+        examTip: "Use when you have an opposite known angle-side pair. Watch for obtuse case: 180° − θ."
+      },
+      {
+        id: "upper_lower_bounds",
+        title: "Upper and Lower Bounds",
+        strand: "Number",
+        formula: "Max(A/B) = UB(A) / LB(B)\nMin(A/B) = LB(A) / UB(B)\nMin(A - B) = LB(A) - UB(B)",
+        examTip: "Find bounds of each individual number before doing calculations. Error is ± half the unit."
+      },
+      {
+        id: "inequality_regions",
+        title: "Inequality Regions",
+        strand: "Algebra",
+        formula: "Solid line for ≤ or ≥. Dashed line for < or >. Test coordinate (0,0).",
+        examTip: "Check whether question requires shading the wanted or unwanted region. Label 'R'."
+      },
+      {
+        id: "product_rule_counting",
+        title: "Product Rule for Counting",
+        strand: "Probability & Statistics",
+        formula: "Total combinations = n₁ × n₂ × n₃ ...\nWithout repetition: n × (n - 1) × (n - 2) ...",
+        examTip: "Multiply independent choice counts. Divide by 2 if pairs have no order."
+      },
+      {
+        id: "expand_triple_brackets",
+        title: "Expand Triple Brackets",
+        strand: "Algebra",
+        formula: "(x + a)(x + b)(x + c) → (x² + (a+b)x + ab)(x + c) → multiply through",
+        examTip: "Expand first two into a 3-term quadratic, simplify, then multiply through by the third bracket."
+      },
+      {
+        id: "cumulative_freq",
+        title: "Cumulative Frequency",
+        strand: "Probability & Statistics",
+        formula: "Median = n/2\nLower Quartile Q₁ = n/4 | Upper Quartile Q₃ = 3n/4\nIQR = Q₃ − Q₁",
+        examTip: "Plot at upper class boundaries against cumulative frequency. Join with smooth S-curve."
+      },
+      {
+        id: "area_sectors",
+        title: "Area of Sectors",
+        strand: "Geometry & Measures",
+        formula: "Area = (θ / 360) × π r²\nArc Length = (θ / 360) × 2 π r\nPerimeter = Arc Length + 2r",
+        examTip: "Perimeter includes the curved arc plus the two straight radii (2r)."
+      },
+      {
+        id: "compound_interest",
+        title: "Compound Interest",
+        strand: "Number",
+        formula: "Amount = Principal × (Multiplier)ⁿ\nGrowth: (1 + r/100)ⁿ | Decay: (1 - r/100)ⁿ",
+        examTip: "Use decimal multipliers. If asked for interest earned, subtract the original principal."
+      },
+      {
+        id: "error_intervals",
+        title: "Error Intervals",
+        strand: "Number",
+        formula: "Lower Bound ≤ x < Upper Bound",
+        examTip: "Always use ≤ on the lower bound and strict < on the upper bound."
+      },
+      {
+        id: "form_solve_eq",
+        title: "Form and Solve Equation",
+        strand: "Algebra",
+        formula: "1. Define variable x | 2. Express relations in terms of x | 3. Set equal | 4. Solve",
+        examTip: "Check what the question asks for (value of x, largest angle, total perimeter, etc.)."
+      },
+      {
+        id: "linear_simultaneous",
+        title: "Linear Simultaneous Equations",
+        strand: "Algebra",
+        formula: "Elimination: Match coefficients. Same Signs Subtract (SSS), Opposite Signs Add.",
+        examTip: "Substitute the first found variable into either original equation to calculate the second."
+      },
+      {
+        id: "multiple_ratio_prob",
+        title: "Multiple Ratio/Problem Solve with Ratio",
+        strand: "Ratio & Proportion",
+        formula: "A:B = 2:3 and B:C = 4:5 → LCM of B is 12 → A:B:C = 8:12:15\nValue of 1 part = Amount ÷ Parts",
+        examTip: "Find the common multiple for shared variables to merge multiple ratios."
+      },
+      {
+        id: "ordering_standard_form",
+        title: "Ordering Numbers in Standard Form",
+        strand: "Number",
+        formula: "A × 10ⁿ (1 ≤ A < 10)",
+        examTip: "Compare powers of 10 first. If powers are equal, compare front numbers. Note: 10⁻² > 10⁻⁴."
+      },
+      {
+        id: "quadratic_sequences",
+        title: "Quadratic Sequences",
+        strand: "Algebra",
+        formula: "nth term = an² + bn + c\n2nd diff = 2a → a = (2nd diff)/2\nSubtract an², then find linear rule bn + c",
+        examTip: "2nd difference divided by 2 gives 'a'. Subtract an² from original sequence to find linear remainder."
+      },
+      {
+        id: "reverse_percentage",
+        title: "Reverse Percentage",
+        strand: "Number",
+        formula: "Original Value = New Value ÷ Multiplier",
+        examTip: "Never calculate percentage of the new number! Divide new value by multiplier (e.g. ÷ 1.20)."
+      },
+      {
+        id: "sohcahtoa",
+        title: "SOHCAHTOA",
+        strand: "Geometry & Measures",
+        formula: "sin(θ) = Opp/Hyp | cos(θ) = Adj/Hyp | tan(θ) = Opp/Adj",
+        examTip: "Label sides H, O, A relative to target angle. Ensure calculator is in DEG mode."
+      },
+      {
+        id: "standard_form_calc",
+        title: "Standard Form Calculations",
+        strand: "Number",
+        formula: "Multiply: (a × 10ᵖ) × (b × 10ᑫ) = (ab) × 10ᵖ⁺ᑫ\nDivide: (a/b) × 10ᵖ⁻ᑫ",
+        examTip: "Adjust front number so 1 ≤ A < 10 (e.g. 24 × 10⁴ = 2.4 × 10⁵)."
+      },
+      {
+        id: "standard_form_conv",
+        title: "Standard Form Conversions",
+        strand: "Number",
+        formula: "Format: A × 10ⁿ (1 ≤ A < 10)\nNumbers > 10: positive n | Decimals < 1: negative n",
+        examTip: "Count decimal places moved. 0.0051 = 5.1 × 10⁻³, 65000 = 6.5 × 10⁴."
+      },
+      {
+        id: "hcf_lcm",
+        title: "HCF/LCM",
+        strand: "Number",
+        formula: "Prime factor trees → Venn diagram\nHCF = Product of intersection\nLCM = Product of all numbers in union",
+        examTip: "HCF uses smallest power of common primes. LCM uses highest power of all primes."
+      },
+      {
+        id: "index_laws",
+        title: "Index Laws",
+        strand: "Algebra",
+        formula: "aᵐ × aⁿ = aᵐ⁺ⁿ | aᵐ ÷ aⁿ = aᵐ⁻ⁿ | (aᵐ)ⁿ = aᵐⁿ | a⁰ = 1 | a⁻ⁿ = 1/aⁿ | a^(m/n) = (ⁿ√a)ᵐ",
+        examTip: "Fractional power: root on bottom, power on top. 27^(2/3) = (³√27)² = 3² = 9."
+      },
+      {
+        id: "density_mass_vol",
+        title: "Density, Mass, Volume",
+        strand: "Geometry & Measures",
+        formula: "Density = Mass ÷ Volume (D = M/V)\nMass = D × V | Volume = M ÷ D",
+        examTip: "Check units: g/cm³ or kg/m³. Note that 1 m³ = 1,000,000 cm³."
+      },
+      {
+        id: "surface_area_3d",
+        title: "Surface Area of 3D solid",
+        strand: "Geometry & Measures",
+        formula: "Cylinder = 2πr² + 2πrh\nCone = πr² + πrl (where l² = r² + h²)\nSphere = 4πr² | Solid Hemisphere = 3πr²",
+        examTip: "Check whether faces/ends are open or closed. For cones, l is slant height."
+      },
+      {
+        id: "prob_table",
+        title: "probability table",
+        strand: "Probability & Statistics",
+        formula: "Sum of all probabilities = 1\nExpected frequency = P(Event) × Trials",
+        examTip: "All mutually exclusive outcomes must sum to 1. Form equation if expressions involve algebra."
+      },
+      {
+        id: "vol_3d_shapes",
+        title: "Volume of 3D Shapes",
+        strand: "Geometry & Measures",
+        formula: "Prism = Cross-Section Area × Length\nCylinder = πr²h | Sphere = (4/3)πr³ | Cone = (1/3)πr²h",
+        examTip: "For frustums: Volume = Volume of Big Cone − Volume of Removed Top Cone."
+      }
+    ];
+
+    const STORAGE_KEY = 'gcse_maths_rag_tracker_v1';
+    let appState = {
+      ratings: {},
+      notes: {},
+      filterStatus: 'all',
+      filterStrand: 'all',
+      searchQuery: ''
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState.ratings = parsed.ratings || {};
+          appState.notes = parsed.notes || {};
+        }
+      } catch (e) {}
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          ratings: appState.ratings,
+          notes: appState.notes
+        }));
+      } catch (e) {}
+      updateDashboard();
+    }
+
+    function setRating(topicId, status) {
+      if (appState.ratings[topicId] === status) {
+        delete appState.ratings[topicId];
+      } else {
+        appState.ratings[topicId] = status;
+      }
+      saveState();
+      renderTopics();
+    }
+
+    function updateNote(topicId, text) {
+      appState.notes[topicId] = text;
+      saveState();
+    }
+
+    function toggleDrawer(topicId) {
+      const drawer = document.getElementById(`drawer-${topicId}`);
+      const btn = document.getElementById(`drawer-btn-${topicId}`);
+      if (drawer.classList.contains('hidden')) {
+        drawer.classList.remove('hidden');
+        btn.innerHTML = `Details <svg class="w-3 h-3 rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>`;
+      } else {
+        drawer.classList.add('hidden');
+        btn.innerHTML = `Details <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>`;
+      }
+    }
+
+    function expandAllDrawers() {
+      TOPICS_DATA.forEach(t => {
+        const drawer = document.getElementById(`drawer-${t.id}`);
+        const btn = document.getElementById(`drawer-btn-${t.id}`);
+        if (drawer && btn) {
+          drawer.classList.remove('hidden');
+          btn.innerHTML = `Details <svg class="w-3 h-3 rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>`;
+        }
+      });
+    }
+
+    function collapseAllDrawers() {
+      TOPICS_DATA.forEach(t => {
+        const drawer = document.getElementById(`drawer-${t.id}`);
+        const btn = document.getElementById(`drawer-btn-${t.id}`);
+        if (drawer && btn) {
+          drawer.classList.add('hidden');
+          btn.innerHTML = `Details <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>`;
+        }
+      });
+    }
+
+    function updateDashboard() {
+      let green = 0, amber = 0, red = 0;
+      TOPICS_DATA.forEach(t => {
+        const r = appState.ratings[t.id];
+        if (r === 'green') green++;
+        else if (r === 'amber') amber++;
+        else if (r === 'red') red++;
+      });
+      const total = TOPICS_DATA.length;
+      const unrated = total - (green + amber + red);
+
+      document.getElementById('count-green').textContent = green;
+      document.getElementById('count-amber').textContent = amber;
+      document.getElementById('count-red').textContent = red;
+      document.getElementById('count-unrated').textContent = unrated;
+
+      const score = Math.round(((green * 1.0 + amber * 0.5) / total) * 100);
+      document.getElementById('readiness-score').textContent = `${score}%`;
+
+      const badge = document.getElementById('readiness-badge');
+      if (score >= 80) {
+        badge.textContent = 'High Mastery';
+        badge.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-950/70 text-emerald-400 border border-emerald-800/40';
+      } else if (score >= 40) {
+        badge.textContent = 'In Progress';
+        badge.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-amber-950/70 text-amber-400 border border-amber-800/40';
+      } else {
+        badge.textContent = 'Starting';
+        badge.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-gray-800 text-gray-400';
+      }
+
+      document.getElementById('bar-green').style.width = `${(green / total) * 100}%`;
+      document.getElementById('bar-amber').style.width = `${(amber / total) * 100}%`;
+      document.getElementById('bar-red').style.width = `${(red / total) * 100}%`;
+    }
+
+    function setFilterStatus(status) {
+      appState.filterStatus = status;
+      ['all', 'red', 'amber', 'green', 'unrated'].forEach(s => {
+        const btn = document.getElementById(`btn-status-${s}`);
+        if (btn) {
+          if (s === status) {
+            btn.className = 'px-2.5 py-1.5 rounded-lg bg-gray-800 text-white font-medium transition';
+          } else {
+            btn.className = 'px-2.5 py-1.5 rounded-lg text-gray-400 hover:bg-gray-800 transition flex items-center gap-1.5';
+          }
+        }
+      });
+      renderTopics();
+    }
+
+    function setFilterStrand(strand) {
+      appState.filterStrand = strand;
+      const strandMap = {
+        'all': 'strand-all',
+        'Algebra': 'strand-Algebra',
+        'Geometry & Measures': 'strand-Geometry',
+        'Number': 'strand-Number',
+        'Probability & Statistics': 'strand-Stats',
+        'Ratio & Proportion': 'strand-Ratio'
+      };
+      Object.keys(strandMap).forEach(k => {
+        const el = document.getElementById(strandMap[k]);
+        if (el) {
+          if (k === strand) {
+            el.className = 'px-2.5 py-1 rounded-md bg-gray-800 text-white font-medium whitespace-nowrap';
+          } else {
+            el.className = 'px-2.5 py-1 rounded-md text-gray-400 hover:bg-gray-900 whitespace-nowrap';
+          }
+        }
+      });
+      renderTopics();
+    }
+
+    function handleSearch(val) {
+      appState.searchQuery = val.trim().toLowerCase();
+      document.getElementById('clear-search').classList.toggle('hidden', !appState.searchQuery);
+      renderTopics();
+    }
+
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      appState.searchQuery = '';
+      document.getElementById('clear-search').classList.add('hidden');
+      renderTopics();
+    }
+
+    function resetAllFilters() {
+      clearSearch();
+      setFilterStatus('all');
+      setFilterStrand('all');
+    }
+
+    function renderTopics() {
+      const container = document.getElementById('topics-container');
+      const emptyState = document.getElementById('empty-state');
+
+      const filtered = TOPICS_DATA.filter(t => {
+        const rating = appState.ratings[t.id] || 'unrated';
+        if (appState.filterStatus !== 'all' && rating !== appState.filterStatus) return false;
+        if (appState.filterStrand !== 'all' && t.strand !== appState.filterStrand) return false;
+        if (appState.searchQuery) {
+          const q = appState.searchQuery;
+          const matchTitle = t.title.toLowerCase().includes(q);
+          const matchStrand = t.strand.toLowerCase().includes(q);
+          const matchFormula = (t.formula || '').toLowerCase().includes(q);
+          const matchTip = (t.examTip || '').toLowerCase().includes(q);
+          const matchNote = (appState.notes[t.id] || '').toLowerCase().includes(q);
+          if (!matchTitle && !matchStrand && !matchFormula && !matchTip && !matchNote) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('showing-count').textContent = `Showing ${filtered.length} of ${TOPICS_DATA.length} topics`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      let html = '';
+      filtered.forEach(topic => {
+        const rating = appState.ratings[topic.id] || 'unrated';
+        const userNote = appState.notes[topic.id] || '';
+
+        // Status indicator dot and text
+        let statusDot = '<span class="w-2 h-2 rounded-full bg-gray-600"></span><span class="text-gray-400 text-[11px]">Unrated</span>';
+        let cardBorder = 'border-gray-800';
+
+        if (rating === 'red') {
+          statusDot = '<span class="w-2 h-2 rounded-full bg-red-500"></span><span class="text-red-400 text-[11px] font-medium">Needs Work</span>';
+          cardBorder = 'border-red-900/50 bg-red-950/10';
+        } else if (rating === 'amber') {
+          statusDot = '<span class="w-2 h-2 rounded-full bg-amber-500"></span><span class="text-amber-400 text-[11px] font-medium">In Progress</span>';
+          cardBorder = 'border-amber-900/50 bg-amber-950/10';
+        } else if (rating === 'green') {
+          statusDot = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-emerald-400 text-[11px] font-medium">Mastered</span>';
+          cardBorder = 'border-emerald-900/50 bg-emerald-950/10';
+        }
+
+        html += `
+          <div id="card-${topic.id}" class="topic-card bg-gray-900/80 border ${cardBorder} rounded-xl p-3.5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="text-[10px] uppercase font-semibold text-gray-400 tracking-wider">
+                  ${topic.strand}
+                </span>
+                <div class="flex items-center gap-1.5">
+                  ${statusDot}
+                </div>
+              </div>
+
+              <h2 class="text-sm font-semibold text-white tracking-tight leading-snug">
+                ${topic.title}
+              </h2>
+            </div>
+
+            <div class="mt-3 pt-2.5 border-t border-gray-800/80 no-print">
+              <!-- RAG Toggle Buttons -->
+              <div class="grid grid-cols-3 gap-1">
+                <button onclick="setRating('${topic.id}', 'red')" class="py-1 px-2 rounded text-xs font-medium transition flex items-center justify-center gap-1 ${rating === 'red' ? 'bg-red-600 text-white' : 'bg-gray-800/60 hover:bg-red-950/50 text-gray-300'}">
+                  <span class="w-1.5 h-1.5 rounded-full ${rating === 'red' ? 'bg-white' : 'bg-red-500'}"></span>
+                  Red
+                </button>
+                <button onclick="setRating('${topic.id}', 'amber')" class="py-1 px-2 rounded text-xs font-medium transition flex items-center justify-center gap-1 ${rating === 'amber' ? 'bg-amber-600 text-white' : 'bg-gray-800/60 hover:bg-amber-950/50 text-gray-300'}">
+                  <span class="w-1.5 h-1.5 rounded-full ${rating === 'amber' ? 'bg-white' : 'bg-amber-500'}"></span>
+                  Amber
+                </button>
+                <button onclick="setRating('${topic.id}', 'green')" class="py-1 px-2 rounded text-xs font-medium transition flex items-center justify-center gap-1 ${rating === 'green' ? 'bg-emerald-600 text-white' : 'bg-gray-800/60 hover:bg-emerald-950/50 text-gray-300'}">
+                  <span class="w-1.5 h-1.5 rounded-full ${rating === 'green' ? 'bg-white' : 'bg-emerald-500'}"></span>
+                  Green
+                </button>
+              </div>
+
+              <div class="mt-2 flex items-center justify-between text-[11px]">
+                <button id="drawer-btn-${topic.id}" onclick="toggleDrawer('${topic.id}')" class="text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-medium transition">
+                  Details <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                ${rating !== 'unrated' ? `
+                  <button onclick="setRating('${topic.id}', '${rating}')" class="text-gray-500 hover:text-gray-300 transition">
+                    Clear
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+
+            <!-- Drawer: Formula, Tip, Notes -->
+            <div id="drawer-${topic.id}" class="formula-box hidden mt-2.5 pt-2.5 border-t border-gray-800/80 space-y-2 text-xs">
+              <div class="p-2 rounded bg-gray-950 border border-gray-800 font-mono text-[11px] text-gray-300 whitespace-pre-wrap leading-relaxed">
+                <div class="text-[10px] uppercase font-bold text-gray-500 font-sans mb-1">Key Formula:</div>
+                ${escapeHtml(topic.formula)}
+              </div>
+
+              <div class="p-2 rounded bg-gray-950/50 border border-gray-800/80 text-gray-300 text-[11px] leading-relaxed">
+                <span class="text-gray-400 font-medium">Exam Note:</span> ${escapeHtml(topic.examTip)}
+              </div>
+
+              <div class="pt-0.5">
+                <textarea onchange="updateNote('${topic.id}', this.value)" placeholder="Personal revision notes..." class="w-full p-2 text-xs rounded bg-gray-950 border border-gray-800 text-gray-200 placeholder-gray-600 focus:outline-none focus:border-indigo-500 resize-y min-h-[44px]">${escapeHtml(userNote)}</textarea>
+              </div>
+            </div>
+
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    // Focus Topic Picker
+    let currentFocusTopicId = null;
+    function openFocusPicker() {
+      rollAnotherFocusTopic();
+      document.getElementById('focus-modal').classList.remove('hidden');
+    }
+
+    function closeFocusPicker() {
+      document.getElementById('focus-modal').classList.add('hidden');
+    }
+
+    function rollAnotherFocusTopic() {
+      const pool = [];
+      TOPICS_DATA.forEach(t => {
+        const rating = appState.ratings[t.id] || 'unrated';
+        let weight = 1;
+        if (rating === 'red') weight = 4;
+        else if (rating === 'amber') weight = 2;
+        else if (rating === 'unrated') weight = 2;
+        for (let i = 0; i < weight; i++) pool.push(t);
+      });
+
+      const selected = pool[Math.floor(Math.random() * pool.length)];
+      currentFocusTopicId = selected.id;
+      const rating = appState.ratings[selected.id] || 'unrated';
+
+      let statusText = 'Unrated';
+      if (rating === 'red') statusText = 'Red (Priority)';
+      if (rating === 'amber') statusText = 'Amber (Practice)';
+      if (rating === 'green') statusText = 'Green (Review)';
+
+      document.getElementById('focus-card-target').innerHTML = `
+        <div class="flex items-center justify-between text-[10px] uppercase tracking-wider text-gray-400">
+          <span>${selected.strand}</span>
+          <span class="text-indigo-400 font-medium">${statusText}</span>
+        </div>
+        <div class="text-sm font-semibold text-white">${selected.title}</div>
+        <div class="p-2 rounded bg-gray-900 border border-gray-800 text-xs font-mono text-gray-300">
+          ${escapeHtml(selected.formula)}
+        </div>
+      `;
+    }
+
+    function jumpToTopicAndClose() {
+      closeFocusPicker();
+      resetAllFilters();
+      setTimeout(() => {
+        const card = document.getElementById(`card-${currentFocusTopicId}`);
+        if (card) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          card.classList.add('ring-2', 'ring-indigo-500');
+          setTimeout(() => card.classList.remove('ring-2', 'ring-indigo-500'), 2000);
+          toggleDrawer(currentFocusTopicId);
+        }
+      }, 100);
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify({ ratings: appState.ratings, notes: appState.notes }, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `gcse-maths-rag-${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported.ratings) {
+            appState.ratings = imported.ratings;
+            appState.notes = imported.notes || {};
+            saveState();
+            renderTopics();
+          }
+        } catch (err) {
+          alert("Invalid file format");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function confirmReset() {
+      if (confirm("Reset all ratings to unrated?")) {
+        appState.ratings = {};
+        saveState();
+        renderTopics();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      updateDashboard();
+      renderTopics();
+    });
+  </script>
+</body>
+</html>

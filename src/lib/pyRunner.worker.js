@@ -1,5 +1,6 @@
 const PYODIDE_BASE = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
 
+const WORK_DIR = "/home/pyodide";
 const decoder = new TextDecoder();
 
 let control = null;
@@ -9,7 +10,7 @@ let pyodide = null;
 let loading = null;
 
 const PATCH = [
-  "import builtins",
+  "import builtins, os",
   "from js import xenonInput",
   "",
   'def _xenon_input(prompt=""):',
@@ -19,6 +20,7 @@ const PATCH = [
   "    return str(value)",
   "",
   "builtins.input = _xenon_input",
+  `os.chdir("${WORK_DIR}")`,
 ].join("\n");
 
 function readFromConsole(prompt) {
@@ -44,6 +46,69 @@ self.xenonInput = (prompt) => {
   self.postMessage({ type: "echo", prompt: String(prompt), value: value ?? "" });
   return value;
 };
+
+function ensureDir(FS, dirPath) {
+  const parts = String(dirPath || "").split("/").filter(Boolean);
+  let cur = "";
+  for (const part of parts) {
+    cur += `/${part}`;
+    try {
+      FS.mkdir(cur);
+    } catch {
+      /* directory already exists */
+    }
+  }
+}
+
+function writeWorkspaceFiles(py, files) {
+  const FS = py.FS;
+  ensureDir(FS, WORK_DIR);
+  const mounted = new Map();
+
+  for (const entry of files || []) {
+    if (!entry?.name) continue;
+    const content = String(entry.content ?? "");
+    const rel = String(entry.path || entry.name).replace(/^\/+/, "");
+    const full = `${WORK_DIR}/${rel}`;
+    const parent = full.slice(0, full.lastIndexOf("/"));
+    ensureDir(FS, parent);
+    FS.writeFile(full, content, { encoding: "utf8" });
+    mounted.set(rel, content);
+
+    if (rel !== entry.name && !mounted.has(entry.name)) {
+      FS.writeFile(`${WORK_DIR}/${entry.name}`, content, { encoding: "utf8" });
+      mounted.set(entry.name, content);
+    }
+  }
+
+  return mounted;
+}
+
+function collectChangedFiles(py, beforeMap) {
+  const FS = py.FS;
+  const changed = [];
+  let names = [];
+  try {
+    names = FS.readdir(WORK_DIR).filter((n) => n !== "." && n !== "..");
+  } catch {
+    return changed;
+  }
+
+  for (const name of names) {
+    const full = `${WORK_DIR}/${name}`;
+    try {
+      const stat = FS.stat(full);
+      if (FS.isDir(stat.mode)) continue;
+      const content = FS.readFile(full, { encoding: "utf8" });
+      if (!beforeMap.has(name) || beforeMap.get(name) !== content) {
+        changed.push({ name, content });
+      }
+    } catch {
+      /* skip non-text or unreadable nodes */
+    }
+  }
+  return changed;
+}
 
 async function ensureRuntime() {
   if (pyodide) return pyodide;
@@ -79,6 +144,7 @@ self.onmessage = async (event) => {
     self.postMessage({ type: "starting" });
     try {
       const py = await ensureRuntime();
+      const beforeFiles = writeWorkspaceFiles(py, message.files);
       py.setStdout({ batched: (text) => self.postMessage({ type: "stdout", text }) });
       py.setStderr({ batched: (text) => self.postMessage({ type: "stderr", text }) });
       self.postMessage({ type: "started" });
@@ -86,6 +152,10 @@ self.onmessage = async (event) => {
       const started = performance.now();
       try {
         await py.runPythonAsync(String(message.code));
+        const fsChanges = collectChangedFiles(py, beforeFiles);
+        if (fsChanges.length) {
+          self.postMessage({ type: "fs-sync", files: fsChanges });
+        }
         self.postMessage({ type: "done", ok: true, seconds: (performance.now() - started) / 1000 });
       } catch (error) {
         self.postMessage({

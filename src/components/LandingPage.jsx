@@ -1,5 +1,6 @@
 import Backdrop from "./Backdrop";
 import { SpecularButton } from "./reactbits/SpecularButton";
+import { Typewriter } from "./reactbits/Typewriter";
 
 const FEATURES = [
   {
@@ -78,8 +79,11 @@ export default function LandingPage({ onSignIn, onSignUp, onOpenLegal }) {
             </h1>
 
             <p className="hero__lead reveal" style={{ "--d": "0.2s" }}>
-              Xenon Code is your browser-based Python IDE and Computer Science workspace.
-              One account gives you Python, theory and past papers.
+              <Typewriter
+                text="Xenon Code is your browser-based Python IDE and Computer Science workspace. One account gives you Python, theory and past papers."
+                speedMs={16}
+                chunkSize={2}
+              />
             </p>
 
             <div className="hero__actions reveal" style={{ "--d": "0.28s" }}>
@@ -140,22 +144,19 @@ export default function LandingPage({ onSignIn, onSignUp, onOpenLegal }) {
           <section className="showcase-expand-wrap" aria-label="Everything built for Computer Science">
             <div className="showcase-expand-panel">
               <div className="showcase-expand-panel__heading">
-                <h2>Code · Revise · Exam</h2>
-                <p>One calm, focused place to practise, learn and prepare for your exams.</p>
+                <h2>Study Computer Science</h2>
+                <p>Write Python, review theory and practise exam questions in one place.</p>
               </div>
               <div className="showcase-expand-panel__grid">
                 <div className="showcase-expand-card">
-                  <span className="showcase-expand-card__step">01 / PRACTICE</span>
                   <strong>Browser Python</strong>
                   <p>Run code instantly, organise scripts and export your projects when you need them.</p>
                 </div>
                 <div className="showcase-expand-card">
-                  <span className="showcase-expand-card__step">02 / REVISE</span>
                   <strong>Active theory</strong>
                   <p>Build understanding with structured notes, flashcards and quick topic checks.</p>
                 </div>
                 <div className="showcase-expand-card">
-                  <span className="showcase-expand-card__step">03 / PREPARE</span>
                   <strong>Exam practice</strong>
                   <p>Work through OCR J277 questions with filters and inline mark schemes.</p>
                 </div>
@@ -193,6 +194,7 @@ export default function LandingPage({ onSignIn, onSignUp, onOpenLegal }) {
             <span className="public-footer__credit">Made by Shahzain Jehangiri</span>
           </div>
           <div className="public-footer__links">
+            <a href="https://updates.xenoncode.xyz">Updates</a>
             <button type="button" onClick={() => onOpenLegal?.("terms")}>
               Terms of Service
             </button>

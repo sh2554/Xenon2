@@ -1,3 +1,5 @@
+import { THEORY_CONTENT } from "../data/theoryContent";
+
 const CS = "https://www.csnewbs.com";
 
 export const SUGGESTIONS = [
@@ -835,6 +837,146 @@ const KNOWLEDGE = [
       "    def greet(self):\n" +
       "        return f'Hi, {self.name}'",
   },
+  {
+    id: "python-input-output",
+    topic: "Python · Input & Output",
+    phrases: ["input in python", "python input", "getting user input", "print statement in python"],
+    keywords: ["input", "print", "output", "prompt"],
+    text:
+      "`input()` pauses the program and returns what the user typed as a **string**. Use `print()` to display a result. Convert input before doing numeric calculations.",
+    moreText:
+      "Treat user input as untrusted text first: convert it to the type you need, then validate its range. `input()` always returns a string, even when the user types digits, so `int()` or `float()` is needed before arithmetic.",
+    code:
+      "name = input('Name: ')\n" +
+      "age = int(input('Age: '))\n" +
+      "print(f'{name} will be {age + 1} next year.')",
+    tip: "If you get a `TypeError` while combining a number and input, check whether you need to convert the input with `int()` or `float()`.",
+  },
+  {
+    id: "python-variables",
+    topic: "Python · Variables",
+    phrases: ["python variables", "python variable", "variable in python", "assign a variable in python"],
+    keywords: ["assignment", "variable", "variables"],
+    text:
+      "A **variable** is a named reference to a value. Assign with `=`; Python determines the value's type at runtime, and the same variable can later refer to a value of another type.",
+    moreText:
+      "Use meaningful names such as `total_score`. Names are case-sensitive, cannot start with a digit, and should not replace Python keywords such as `if` or `for`. `=` assigns; `==` compares.",
+    code:
+      "student_name = 'Ada'\n" +
+      "score = 9\n" +
+      "passed = score >= 5\n" +
+      "print(f'{student_name}: {passed}')",
+    tip: "Choose a data type that fits the value: keep identifiers such as phone numbers as strings if leading zeroes matter.",
+  },
+  {
+    id: "python-conditionals",
+    topic: "Python · Selection & Conditions",
+    phrases: [
+      "python conditionals",
+      "if statement in python",
+      "if statements",
+      "if else in python",
+      "python if statement",
+      "python elif",
+    ],
+    keywords: ["conditional", "conditionals", "elif", "branching", "comparison"],
+    text:
+      "Use `if`, `elif` and `else` to choose which block runs. Python checks conditions from top to bottom and runs the first block whose condition is true. Indentation defines each block.",
+    moreText:
+      "Conditions evaluate to `True` or `False`. Use `==` to compare values (`=` assigns a value), and combine conditions with `and`, `or` and `not`. Put the most specific conditions first because later `elif` branches are skipped after one branch runs.",
+    code:
+      "score = int(input('Score: '))\n" +
+      "if score >= 80:\n" +
+      "    grade = 'Distinction'\n" +
+      "elif score >= 50:\n" +
+      "    grade = 'Pass'\n" +
+      "else:\n" +
+      "    grade = 'Retry'",
+    tip: "Check boundary values such as 49, 50, 79 and 80 to make sure your conditions do not leave gaps or overlap.",
+  },
+  {
+    id: "python-lists",
+    topic: "Python · Lists",
+    phrases: ["python list", "python lists", "list in python", "lists in python", "append to a list", "list methods"],
+    keywords: ["append", "extend", "pop", "remove", "indexing"],
+    text:
+      "A **list** stores an ordered collection of values and can be changed after it is created. Indexes start at `0`; use `len(items) - 1` for the final valid index.",
+    moreText:
+      "Lists are mutable, so methods such as `append()` change the existing list. A `for` loop can visit each item directly; use an index when you need to update a particular position. Accessing an index outside `0` to `len(items) - 1` raises an `IndexError`.",
+    code:
+      "scores = [7, 5, 9]\n" +
+      "scores.append(8)\n" +
+      "scores[0] = 10\n" +
+      "for score in scores:\n" +
+      "    print(score)",
+    tip: "Remember the zero-based index: the first item is `items[0]`, not `items[1]`.",
+  },
+  {
+    id: "python-strings",
+    topic: "Python · Strings",
+    phrases: ["python strings", "string methods in python", "string slicing", "f string"],
+    keywords: ["f-string", "substring", "upper", "lower", "replace", "strip"],
+    text:
+      "A **string** is an immutable sequence of characters. Use indexing and slicing to read parts of it, and methods such as `.lower()`, `.upper()` and `.strip()` to create transformed strings.",
+    moreText:
+      "A slice `text[start:stop]` includes the start index but excludes the stop index. Strings are immutable, so methods like `.replace()` return a new string rather than changing the original. An f-string inserts values inside `{}`.",
+    code:
+      "name = '  Ada Lovelace  '.strip()\n" +
+      "first_name = name[:3]\n" +
+      "print(f'Hello, {first_name}!')",
+    tip: "Python slicing stops before the end index: `text[0:3]` contains indexes 0, 1 and 2.",
+  },
+  {
+    id: "python-functions",
+    topic: "Python · Functions",
+    phrases: ["python function", "python functions", "function in python", "define a function", "return value in python", "return statement in python"],
+    keywords: ["def", "parameter", "parameters", "argument", "arguments", "return"],
+    text:
+      "Define a function with `def`. Parameters are the names in its definition; arguments are the values passed when it is called. Use `return` when the function should send a result back.",
+    moreText:
+      "A function helps reuse logic and makes a program easier to test. Its local variables exist only while that function runs. `print()` displays something for a person; `return` gives a value back to the code that called the function.",
+    code:
+      "def calculate_area(width, height):\n" +
+      "    return width * height\n\n" +
+      "area = calculate_area(4, 3)\n" +
+      "print(area)",
+    tip: "A function without a `return` statement returns `None`; printing a value is not the same as returning it.",
+  },
+  {
+    id: "python-file-handling",
+    topic: "Python · File Handling",
+    phrases: ["python file handling", "read a file in python", "read files in python", "write to a file in python", "write files in python", "open a file in python", "open file in python"],
+    keywords: ["with open", "readline", "readlines", "write mode", "append mode", "open", "read", "write"],
+    text:
+      "Use `open()` to access a file. The common modes are `'r'` to read, `'w'` to overwrite or create, and `'a'` to add to the end. A `with` block closes the file automatically.",
+    moreText:
+      "Choose the mode carefully: `'w'` replaces existing contents, while `'a'` preserves them and adds new data. Read methods return text, so convert values when you need numbers. Use a `with open(...)` block so the file is closed even if an error occurs.",
+    code:
+      "with open('scores.txt', 'a', encoding='utf-8') as file:\n" +
+      "    file.write('Ada,9\\n')\n\n" +
+      "with open('scores.txt', 'r', encoding='utf-8') as file:\n" +
+      "    for line in file:\n" +
+      "        print(line.strip())",
+    tip: "Be careful with `'w'`: it clears the file before writing. Use `'a'` when you want to keep existing contents.",
+  },
+  {
+    id: "python-exceptions",
+    topic: "Python · Exceptions",
+    phrases: ["python exceptions", "try except in python", "handle an error in python", "python error handling"],
+    keywords: ["try", "except", "valueerror", "indexerror", "zerodivisionerror"],
+    text:
+      "A `try`/`except` block lets a program handle a known runtime problem instead of stopping unexpectedly. Catch the specific error you expect and give the user a useful message.",
+    moreText:
+      "Keep the `try` block small so you do not hide unrelated bugs. For example, converting non-numeric text with `int()` raises `ValueError`; reading an invalid list position raises `IndexError`. An `else` block can run when no exception occurred, and `finally` can run cleanup code.",
+    code:
+      "try:\n" +
+      "    age = int(input('Age: '))\n" +
+      "except ValueError:\n" +
+      "    print('Enter a whole number.')\n" +
+      "else:\n" +
+      "    print(f'Age recorded: {age}')",
+    tip: "Avoid a bare `except:` when learning to debug: it can catch errors you did not intend to handle and hide the real cause.",
+  },
 
   /* ── App Navigation & Revision ───────────────────────── */
   {
@@ -860,12 +1002,93 @@ const KNOWLEDGE = [
   },
 ];
 
-export function answer(prompt) {
+const THEORY_TOPIC_BY_ENTRY = {
+  "cpu-architecture": "c1-t1",
+  "fde-cycle": "c1-t1",
+  "cpu-performance": "c1-t1",
+  "embedded-systems": "c1-t1",
+  "primary-storage": "c1-t2",
+  "secondary-storage": "c1-t2",
+  "data-units": "c1-t2",
+  "number-systems": "c1-t2",
+  "binary-addition-shifts": "c1-t2",
+  "character-storage": "c1-t2",
+  "image-storage": "c1-t2",
+  "sound-storage": "c1-t2",
+  compression: "c1-t2",
+  "network-types": "c1-t3",
+  "network-hardware-models": "c1-t3",
+  "topologies-media": "c1-t3",
+  "protocols-layers": "c1-t3",
+  "security-threats": "c1-t4",
+  "preventing-vulnerabilities": "c1-t4",
+  "operating-systems": "c1-t5",
+  "utility-software": "c1-t5",
+  "impacts-of-tech": "c1-t6",
+  legislation: "c1-t6",
+  "computational-thinking": "c2-t1",
+  "flowcharts-design": "c2-t1",
+  "searching-algorithms": "c2-t1",
+  "sorting-algorithms": "c2-t1",
+  "programming-fundamentals": "c2-t2",
+  "data-types-casting": "c2-t2",
+  "sql-databases": "c2-t2",
+  "subprograms-scope": "c2-t2",
+  "arrays-files-strings": "c2-t2",
+  "defensive-design": "c2-t3",
+  "testing-errors": "c2-t3",
+  "boolean-logic": "c2-t4",
+  "languages-translators": "c2-t5",
+  "ide-features": "c2-t5",
+};
+
+function isFollowUp(text) {
+  return /^(?:(?:can|could) you )?(?:please )?(?:(?:tell me )?more(?: details?| information| info)?(?: about (?:that|this|it))?|explain more(?: about (?:that|this|it))?|expand on (?:that|this|it)|go deeper(?: into (?:that|this|it))?|why(?: is that| does that(?: happen)?)?|how so|(?:give|show) me (?:(?:an|another) )?example(?: of (?:that|this|it))?|show me code)$/.test(
+    text,
+  );
+}
+
+function expandPreviousAnswer(entry, prompt) {
+  const courseContent = THEORY_CONTENT[THEORY_TOPIC_BY_ENTRY[entry.id]];
+  const wantsExample = /\b(example|show|code)\b/.test(prompt);
+
+  if (courseContent) {
+    const sections = courseContent.sections
+      .map(
+        (section) =>
+          `**${section.heading}**\n${section.points.map((point) => `• ${point}`).join("\n")}`,
+      )
+      .join("\n\n");
+    return {
+      topic: entry.topic,
+      text: `${courseContent.overview}\n\n${sections}`,
+      code: wantsExample ? entry.code : undefined,
+      tip: courseContent.examTip || entry.tip,
+      link: entry.link,
+    };
+  }
+
+  return {
+    topic: entry.topic,
+    text: entry.moreText || entry.text,
+    code: wantsExample ? entry.code : undefined,
+    tip: entry.tip,
+    link: entry.link,
+  };
+}
+
+export function answer(prompt, history = []) {
   const raw = String(prompt || "").trim();
   const text = normalizeText(raw);
 
   if (!text) {
     return { text: "Ask me anything about OCR GCSE Computer Science, 8-markers, or Python." };
+  }
+
+  if (isFollowUp(text)) {
+    const previous = [...history].reverse().find((message) => message.role === "assistant" && message.topic);
+    const entry = previous && KNOWLEDGE.find((item) => item.topic === previous.topic);
+    if (entry) return expandPreviousAnswer(entry, text);
   }
 
   if (/^(hi|hey|hello|yo|sup|hiya)\b/.test(text) || matchTerm(text, "good morning") || matchTerm(text, "good afternoon") || matchTerm(text, "good evening")) {

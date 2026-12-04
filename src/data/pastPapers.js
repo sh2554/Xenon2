@@ -1,29 +1,96 @@
-const PMT = "https://pmt.physicsandmathstutor.com/download/Computer-Science/GCSE/Past-Papers/OCR";
+const OCR_IMAGES = "https://www.ocr.org.uk/Images";
 
-const paperUrl = (paper, session, kind) =>
-  `${PMT}/Paper-${paper}/${encodeURIComponent(`${session} ${kind} - Paper ${paper} OCR Computer Science GCSE`)}.pdf`;
-
-const makePaper = (id, session, paper, title) => ({
+const makePaper = (id, session, paper, title, questionPaper, markScheme) => ({
   id,
   session,
   paper,
   code: `J277/0${paper}`,
   title,
-  qp: paperUrl(paper, session, "QP"),
-  ms: paperUrl(paper, session, "MS"),
+  qp: `${OCR_IMAGES}/${questionPaper}`,
+  ms: `${OCR_IMAGES}/${markScheme}`,
 });
 
 export const PAST_PAPERS = [
-  makePaper("j277-01-jun-2025", "June 2025", 1, "Computer systems"),
-  makePaper("j277-02-jun-2025", "June 2025", 2, "Computational thinking, algorithms and programming"),
-  makePaper("j277-01-jun-2024", "June 2024", 1, "Computer systems"),
-  makePaper("j277-02-jun-2024", "June 2024", 2, "Computational thinking, algorithms and programming"),
-  makePaper("j277-01-jun-2023", "June 2023", 1, "Computer systems"),
-  makePaper("j277-02-jun-2023", "June 2023", 2, "Computational thinking, algorithms and programming"),
-  makePaper("j277-01-jun-2022", "June 2022", 1, "Computer systems"),
-  makePaper("j277-02-jun-2022", "June 2022", 2, "Computational thinking, algorithms and programming"),
-  makePaper("j277-01-specimen", "Specimen", 1, "Computer systems"),
-  makePaper("j277-02-specimen", "Specimen", 2, "Computational thinking, algorithms and programming"),
+  makePaper(
+    "j277-01-jun-2025",
+    "June 2025",
+    1,
+    "Computer systems",
+    "753279-question-paper-computer-systems.pdf",
+    "753394-mark-scheme-computer-systems.pdf",
+  ),
+  makePaper(
+    "j277-02-jun-2025",
+    "June 2025",
+    2,
+    "Computational thinking, algorithms and programming",
+    "753280-question-paper-computational-thinking-algorithms-and-programming.pdf",
+    "753395-mark-scheme-computational-thinking-algorithms-and-programming.pdf",
+  ),
+  makePaper(
+    "j277-01-jun-2024",
+    "June 2024",
+    1,
+    "Computer systems",
+    "727534-question-paper-computer-systems.pdf",
+    "727652-mark-scheme-computer-systems.pdf",
+  ),
+  makePaper(
+    "j277-02-jun-2024",
+    "June 2024",
+    2,
+    "Computational thinking, algorithms and programming",
+    "727535-question-paper-computational-thinking-algorithms-and-programming.pdf",
+    "727653-mark-scheme-computational-thinking-algorithms-and-programming.pdf",
+  ),
+  makePaper(
+    "j277-01-jun-2023",
+    "June 2023",
+    1,
+    "Computer systems",
+    "704760-question-paper-computer-systems.pdf",
+    "704882-mark-scheme-computer-systems.pdf",
+  ),
+  makePaper(
+    "j277-02-jun-2023",
+    "June 2023",
+    2,
+    "Computational thinking, algorithms and programming",
+    "704761-question-paper-computational-thinking-algorithms-and-programming.pdf",
+    "704883-mark-scheme-computational-thinking-algorithms-and-programming.pdf",
+  ),
+  makePaper(
+    "j277-01-jun-2022",
+    "June 2022",
+    1,
+    "Computer systems",
+    "677830-question-paper-computer-systems.pdf",
+    "677961-mark-scheme-computer-systems.pdf",
+  ),
+  makePaper(
+    "j277-02-jun-2022",
+    "June 2022",
+    2,
+    "Computational thinking, algorithms and programming",
+    "677831-question-paper-computational-thinking-algorithms-and-programming.pdf",
+    "677962-mark-scheme-computational-thinking-algorithms-and-programming.pdf",
+  ),
+  makePaper(
+    "j277-01-specimen",
+    "Specimen",
+    1,
+    "Computer systems",
+    "552500-computer-systems-.pdf",
+    "552500-computer-systems-.pdf",
+  ),
+  makePaper(
+    "j277-02-specimen",
+    "Specimen",
+    2,
+    "Computational thinking, algorithms and programming",
+    "552502-computational-thinking-algorithms-and-programming.pdf",
+    "552502-computational-thinking-algorithms-and-programming.pdf",
+  ),
 ];
 
 export const PAPER_BY_ID = new Map(PAST_PAPERS.map((paper) => [paper.id, paper]));

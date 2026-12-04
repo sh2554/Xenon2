@@ -3,6 +3,14 @@ import { THEORY_COMPONENTS } from "../data/theoryCourse";
 import { recordActivity } from "../lib/activity";
 import { GlideSelect } from "./reactbits/GlideSelect";
 import { BorderGlow } from "./reactbits/BorderGlow";
+import { useTypewriterPlaceholder } from "./reactbits/Typewriter";
+
+const SEARCH_PLACEHOLDERS = [
+  "Search keyword or question…",
+  "Search binary or hex…",
+  "Search sound or bitmap…",
+  "Search SQL or algorithm…",
+];
 import {
   PAST_PAPERS,
   PAST_PAPER_QUESTIONS,
@@ -409,8 +417,8 @@ function PaperLibrary() {
       </ul>
 
       <p className="pp-note">
-        Papers link to Physics &amp; Maths Tutor. Question text is summarised for
-        revision; always check the original paper and mark scheme.
+        Practice cards are summaries and have not been independently checked against
+        each source. Open the official OCR paper and mark scheme for exact wording.
       </p>
     </div>
   );
@@ -424,6 +432,7 @@ export default function PastPapersHub({ user }) {
   const [topicFocus, setTopicFocus] = useState("all");
   const [levelFilter, setLevelFilter] = useState(0); // 0 = all, 1/2/3 = mark level
   const [query, setQuery] = useState("");
+  const typedSearchPlaceholder = useTypewriterPlaceholder(SEARCH_PLACEHOLDERS);
   const [activeId, setActiveId] = useState(null);
   const [revealedIds, setRevealedIds] = useState({});
   const [drafts, setDrafts] = useState({});
@@ -536,11 +545,11 @@ export default function PastPapersHub({ user }) {
         <div>
           <h1 className="section-title">Past papers</h1>
           <p className="section-lead">
-            Filter OCR J277 questions by series, paper, area or topic. Click any question card
-            to practise and check the mark scheme.
+            Topic-practice cards are summaries and have not been checked against every source.
+            Use the Paper library for official OCR wording.
           </p>
           <p className="pp-header__meta">
-            {PAST_PAPERS.length} papers · {QUESTION_TOTAL} questions · {TOPICS.length} topics
+            {PAST_PAPERS.length} papers · {QUESTION_TOTAL} summaries · {TOPICS.length} topics
             · OCR J277
           </p>
         </div>
@@ -553,7 +562,7 @@ export default function PastPapersHub({ user }) {
             className={view === "bank" ? "is-active" : ""}
             onClick={() => setView("bank")}
           >
-            Question bank
+            Topic practice
           </button>
           <button
             type="button"
@@ -652,7 +661,7 @@ export default function PastPapersHub({ user }) {
                   type="search"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search keyword or question…"
+                  placeholder={typedSearchPlaceholder}
                 />
               </span>
             </label>
