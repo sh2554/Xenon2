@@ -776,33 +776,6 @@ a {
   cursor: not-allowed;
 }
 
-.auth-test {
-  display: block;
-  width: 100%;
-  margin-top: 0.9rem;
-  padding: 0.65rem 1rem;
-  border: 1px dashed rgba(56, 189, 248, 0.4);
-  border-radius: 12px;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
-}
-
-.auth-test:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--text);
-}
-
-.auth-test:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 .auth-link {
   padding: 0;
   border: 0;

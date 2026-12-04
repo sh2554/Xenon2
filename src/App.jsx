@@ -9,37 +9,8 @@ import UpdatesPage from "./components/UpdatesPage";
 
 const INTRO_MIN_MS = 1300;
 
-function clearTestStorage() {
-  try {
-    const keys = [];
-    for (let i = 0; i < window.localStorage.length; i += 1) {
-      const key = window.localStorage.key(i);
-      if (key && /^xenon\.(sandbox|python|theory|activity|walkthrough)\.(guest|test-)/.test(key)) {
-        keys.push(key);
-      }
-    }
-    for (const key of keys) window.localStorage.removeItem(key);
-  } catch {
-    /* storage unavailable */
-  }
-}
-
-function createTestUser() {
-  const now = new Date().toISOString();
-  const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-  return {
-    id: `test-${suffix}`,
-    email: "test@xenoncode.xyz",
-    user_metadata: { first_name: "Tester", full_name: "Test User", username: "tester" },
-    app_metadata: { provider: "guest" },
-    created_at: now,
-    last_sign_in_at: now,
-  };
-}
-
 export default function App() {
   const [session, setSession] = useState(null);
-  const [testUser, setTestUser] = useState(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [minDelayDone, setMinDelayDone] = useState(false);
   const [bootComplete, setBootComplete] = useState(false);
@@ -136,20 +107,6 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }, [legalFrom]);
 
-  const enterGuest = useCallback(() => {
-    setOauthError("");
-    clearTestStorage();
-    openOverviewHash();
-    setTestUser(createTestUser());
-  }, [openOverviewHash]);
-
-  const exitGuest = useCallback(() => {
-    clearTestStorage();
-    setTestUser(null);
-    setView("landing");
-    window.history.replaceState(null, "", window.location.pathname);
-  }, []);
-
   const signIn = useCallback(async ({ email, password }) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
@@ -222,10 +179,6 @@ export default function App() {
   }
 
   if (!session) {
-    if (testUser) {
-      return <AppShell key={testUser.id} user={testUser} onSignOut={exitGuest} />;
-    }
-
     if (view === "terms" || view === "privacy") {
       return (
         <LegalPage
@@ -247,7 +200,6 @@ export default function App() {
           onResendVerification={resendVerificationEmail}
           onResetPassword={resetPassword}
           onBack={backToLanding}
-          onGuest={enterGuest}
           onOpenLegal={openLegal}
           initialError={oauthError}
         />

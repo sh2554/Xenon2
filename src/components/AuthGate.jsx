@@ -93,7 +93,6 @@ export default function AuthGate({
   onResendVerification,
   onResetPassword,
   onBack,
-  onGuest,
   onOpenLegal,
   initialError = "",
 }) {
@@ -331,17 +330,6 @@ export default function AuthGate({
           <GoogleIcon />
         </button>
       </div>
-
-      {!isSignup && onGuest && (
-        <button
-          type="button"
-          className="auth-test"
-          onClick={onGuest}
-          disabled={loading}
-        >
-          Sign in for testing
-        </button>
-      )}
 
       <p className="auth-switch">
         {isSignup ? "Already have an account?" : "Don’t have an account yet?"}{" "}
